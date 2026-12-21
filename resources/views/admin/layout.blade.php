@@ -475,9 +475,9 @@
                 {{-- Advertisement --}}
                 @if(auth()->user()->canFeature('advertisements.manage'))
                 <div class="space-y-1">
-                    <button type="button" onclick="toggleSubmenu('advertisement-menu')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all {{ request()->routeIs('admin.advertisements.*') ? 'bg-indigo-50 text-indigo-700 shadow-sm dark:bg-indigo-500/10 dark:text-indigo-400' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200' }}">
+                    <button type="button" onclick="toggleSubmenu('advertisement-menu')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all {{ (request()->routeIs('admin.advertisements.*') || request()->routeIs('admin.popup-ads.*')) ? 'bg-indigo-50 text-indigo-700 shadow-sm dark:bg-indigo-500/10 dark:text-indigo-400' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200' }}">
                         <div class="flex items-center gap-3">
-                            <svg class="w-5 h-5 {{ request()->routeIs('admin.advertisements.*') ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 {{ (request()->routeIs('admin.advertisements.*') || request()->routeIs('admin.popup-ads.*')) ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 110-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 01-1.44-4.213c-.079-.335.124-.658.468-.741a4.501 4.501/0 01.445-.07m6.751-4.513c-.058-1.089-.138-2.16-.24-3.217h.746a2.25 2.25 0 012.25 2.25v1.936a2.25 2.25 0 01-2.25 2.25h-.746a21.357 21.357 0 01.24-3.219z"></path>
                             </svg>
                             <span class="font-medium">Advertisement</span>
@@ -486,7 +486,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                         </svg>
                     </button>
-                    <div id="advertisement-menu" class="{{ request()->routeIs('admin.advertisements.*') ? 'grid grid-rows-[1fr]' : 'grid grid-rows-[0fr]' }} transition-all duration-300 ease-in-out">
+                    <div id="advertisement-menu" class="{{ (request()->routeIs('admin.advertisements.*') || request()->routeIs('admin.popup-ads.*')) ? 'grid grid-rows-[1fr]' : 'grid grid-rows-[0fr]' }} transition-all duration-300 ease-in-out">
                         <div class="overflow-hidden">
                             <div class="ml-4 pl-0 border-l border-slate-200 dark:border-slate-800 space-y-0 py-1">
                                 <a href="{{ route('admin.advertisements.index') }}" class="flex items-center gap-0 py-2 text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition-all group/sub relative {{ request()->routeIs('admin.advertisements.index') ? 'text-indigo-600 dark:text-indigo-400' : '' }}">
@@ -501,6 +501,12 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M1 12h10m0 0l-4-4m4 4l-4 4"></path>
                                     </svg>
                                     <span class="ml-1">Photocard Ads</span>
+                                </a>
+                                <a href="{{ route('admin.popup-ads.index') }}" class="flex items-center gap-0 py-2 text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition-all group/sub relative {{ request()->routeIs('admin.popup-ads.*') ? 'text-indigo-600 dark:text-indigo-400' : '' }}">
+                                    <svg class="w-6 h-6 text-slate-200 dark:text-slate-800 -ml-[1px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M1 12h10m0 0l-4-4m4 4l-4 4"></path>
+                                    </svg>
+                                    <span class="ml-1">Popup Ads</span>
                                 </a>
                             </div>
                         </div>

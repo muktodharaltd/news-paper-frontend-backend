@@ -1135,3 +1135,65 @@ body > ins.adsbygoogle:not(.adsbygoogle-noablate) {
     font-family: inherit;
     cursor: default;
 }
+
+/* ── পপআপ বিজ্ঞাপন (সাইটে ঢুকলে মাঝখানে) ───────────────────── */
+.popup-ad {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 56px 14px 18px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.popup-ad.is-open { opacity: 1; }
+.popup-ad__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.62);
+}
+.popup-ad__box {
+    position: relative;
+    max-width: min(92vw, 600px);
+    max-height: calc(100vh - 90px);
+    max-height: calc(100dvh - 90px);
+    transform: translateY(8px) scale(0.98);
+    transition: transform 0.2s ease;
+}
+.popup-ad.is-open .popup-ad__box { transform: none; }
+.popup-ad__link { display: block; line-height: 0; cursor: default; }
+a.popup-ad__link { cursor: pointer; }
+.popup-ad__img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(92vw, 600px);
+    max-height: calc(100vh - 90px);
+    max-height: calc(100dvh - 90px);
+    background: #fff;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.popup-ad__close {
+    position: absolute;
+    top: -44px;
+    right: 0;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 9999px;
+    background: #fff;
+    color: #0f172a;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.popup-ad__close:hover { background: #f1f5f9; }
+.popup-ad__close:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    .popup-ad, .popup-ad__box { transition: none; }
+}
+@media print { .popup-ad { display: none !important; } }

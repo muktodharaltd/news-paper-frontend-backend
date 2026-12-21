@@ -3298,3 +3298,277 @@ if (! function_exists('post_structured_data_json')) {
         ) ?: '{}';
     }
 }
+
+// ─────────────────────────────────────────────────────────────
+// পপআপ বিজ্ঞাপন (সাইটে ঢুকলে মাঝখানে দেখানো অ্যাড)
+// ─────────────────────────────────────────────────────────────
+
+if (! function_exists('popup_ad_defaults')) {
+    function popup_ad_defaults(): array
+    {
+        return [
+            'enabled' => false,
+            'delay_seconds' => 0,        // সাইট খোলার কত সেকেন্ড পর প্রথম অ্যাড
+            'gap_seconds' => 0,          // একটা বন্ধ করার কত সেকেন্ড পর পরেরটা
+            'max_ads' => 3,              // এক ভিজিটে সর্বোচ্চ কয়টা
+            'repeat_mode' => 'hours',    // always | session | hours
+            'repeat_hours' => 24,
+            'show_on' => 'home',         // home | all | custom
+            'on_home' => true,           // custom: হোম পেজ
+            'on_posts' => false,         // custom: পোস্টের বিস্তারিত পেজ
+            'category_slugs' => [],      // custom: ক্যাটাগরি পেজ
+        ];
+    }
+}
+
+if (! function_exists('popup_ad_normalize_settings')) {
+    /** যেকোনো ইনপুট থেকে নিরাপদ, সীমার মধ্যের সেটিং বানায়। */
+    function popup_ad_normalize_settings(array $raw): array
+    {
+        $d = popup_ad_defaults();
+        $clamp = static fn ($v, int $min, int $max, int $fallback): int => is_numeric($v)
+            ? max($min, min($max, (int) $v))
+            : $fallback;
+
+        $slugs = [];
+        foreach ((array) ($raw['category_slugs'] ?? []) as $slug) {
+            if (is_string($slug) && preg_match('/^[\p{L}\p{N}_\-]{1,191}$/u', $slug)) {
+                $slugs[] = $slug;
+            }
+        }
+
+        return [
+            'enabled' => filter_var($raw['enabled'] ?? $d['enabled'], FILTER_VALIDATE_BOOLEAN),
+            'delay_seconds' => $clamp($raw['delay_seconds'] ?? null, 0, 300, $d['delay_seconds']),
+            'gap_seconds' => $clamp($raw['gap_seconds'] ?? null, 0, 60, $d['gap_seconds']),
+            'max_ads' => $clamp($raw['max_ads'] ?? null, 1, 10, $d['max_ads']),
+            'repeat_mode' => in_array($raw['repeat_mode'] ?? '', ['always', 'session', 'hours'], true) ? $raw['repeat_mode'] : $d['repeat_mode'],
+            'repeat_hours' => $clamp($raw['repeat_hours'] ?? null, 1, 720, $d['repeat_hours']),
+            'show_on' => in_array($raw['show_on'] ?? '', ['home', 'all', 'custom'], true) ? $raw['show_on'] : $d['show_on'],
+            'on_home' => filter_var($raw['on_home'] ?? $d['on_home'], FILTER_VALIDATE_BOOLEAN),
+            'on_posts' => filter_var($raw['on_posts'] ?? $d['on_posts'], FILTER_VALIDATE_BOOLEAN),
+            'category_slugs' => array_values(array_unique($slugs)),
+        ];
+    }
+}
+
+if (! function_exists('popup_ad_settings')) {
+    function popup_ad_settings(): array
+    {
+        try {
+            $saved = \App\Models\Setting::getJson('popup_ads_settings', []);
+        } catch (\Throwable) {
+            $saved = [];
+        }
+
+        return popup_ad_normalize_settings(array_merge(popup_ad_defaults(), is_array($saved) ? $saved : []));
+    }
+}
+
+if (! function_exists('popup_ad_forget_cache')) {
+    function popup_ad_forget_cache(): void
+    {
+        \Illuminate\Support\Facades\Cache::forget('popup_ads:data');
+    }
+}
+
+if (! function_exists('popup_ad_clean_link')) {
+    /** শুধু http/https লিংক (javascript:, data: ইত্যাদি বাদ)। */
+    function popup_ad_clean_link(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '' || strlen($url) > 2048) {
+            return null;
+        }
+        if (! preg_match('#^https?://#i', $url) || preg_match('/[\s<>"\'\\\\]/', $url)) {
+            return null;
+        }
+        $host = parse_url($url, PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' ? $url : null;
+    }
+}
+
+if (! function_exists('popup_ad_click_sig')) {
+    function popup_ad_click_sig(int $id): string
+    {
+        return hash_hmac('sha256', 'popup:' . $id, (string) config('app.key'));
+    }
+}
+
+if (! function_exists('store_popup_ad_image')) {
+    /**
+     * পপআপ অ্যাডের ছবি যাচাই করে JPEG হিসেবে নতুন করে বানিয়ে public/popup-ads/ এ রাখে।
+     * প্রস্থ সর্বোচ্চ 1000px, উচ্চতা সর্বোচ্চ 1400px (অনুপাত ঠিক থাকে, কাটা হয় না)।
+     *
+     * @return string DB তে রাখার রিলেটিভ পাথ
+     *
+     * @throws \RuntimeException
+     */
+    function store_popup_ad_image(UploadedFile $file): string
+    {
+        $path = $file->getRealPath() ?: '';
+        if ($path === '' || ! extension_loaded('gd')) {
+            throw new \RuntimeException('ছবি প্রসেস করা যায়নি।');
+        }
+
+        $info = @getimagesize($path);
+        $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            throw new \RuntimeException('শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে।');
+        }
+
+        $srcW = (int) $info[0];
+        $srcH = (int) $info[1];
+        if ($srcW < 1 || $srcH < 1 || $srcW > 12000 || $srcH > 12000 || ($srcW * $srcH) > 40_000_000) {
+            throw new \RuntimeException('ছবির মাপ খুব বড়। ছোট করে আবার দিন।');
+        }
+
+        $image = create_gd_image_from_path($path, $mime);
+        if (! $image instanceof \GdImage) {
+            throw new \RuntimeException('ছবিটি পড়া যায়নি। অন্য ছবি দিন।');
+        }
+
+        $w = imagesx($image);
+        $h = imagesy($image);
+        $scale = min(1, 1000 / $w, 1400 / $h);
+        $newW = max(1, (int) round($w * $scale));
+        $newH = max(1, (int) round($h * $scale));
+
+        $canvas = imagecreatetruecolor($newW, $newH);
+        if (! $canvas instanceof \GdImage) {
+            imagedestroy($image);
+            throw new \RuntimeException('ছবি প্রসেস করা যায়নি।');
+        }
+        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+        imagecopyresampled($canvas, $image, 0, 0, 0, 0, $newW, $newH, $w, $h);
+        imagedestroy($image);
+
+        ob_start();
+        $ok = imagejpeg($canvas, null, 88);
+        $binary = ob_get_clean();
+        imagedestroy($canvas);
+
+        if (! $ok || ! is_string($binary) || $binary === '') {
+            throw new \RuntimeException('ছবি সেভ করা যায়নি।');
+        }
+
+        $dir = public_path('popup-ads');
+        if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {
+            throw new \RuntimeException('ছবি রাখার ফোল্ডার তৈরি করা যায়নি।');
+        }
+
+        do {
+            $name = Str::lower(Str::random(20)) . '.jpg';
+        } while (is_file($dir . '/' . $name));
+
+        if (file_put_contents($dir . '/' . $name, $binary) === false) {
+            throw new \RuntimeException('ছবি সেভ করা যায়নি।');
+        }
+        @chmod($dir . '/' . $name, 0644);
+
+        return 'popup-ads/' . $name;
+    }
+}
+
+if (! function_exists('delete_popup_ad_image')) {
+    /** শুধু public/popup-ads/ এর নিজের ফাইল মোছে। */
+    function delete_popup_ad_image(?string $path): void
+    {
+        if (is_string($path) && preg_match('#^popup-ads/[a-z0-9]{20}\.jpg$#', $path)) {
+            @unlink(public_path($path));
+        }
+    }
+}
+
+if (! function_exists('popup_ad_request_matches')) {
+    function popup_ad_request_matches(array $settings, \Illuminate\Http\Request $request): bool
+    {
+        $route = $request->route();
+        $name = $route?->getName();
+
+        if ($settings['show_on'] === 'all') {
+            return true;
+        }
+        if ($settings['show_on'] === 'home') {
+            return $name === 'home';
+        }
+
+        // custom
+        if ($name === 'home') {
+            return (bool) $settings['on_home'];
+        }
+        if ($name === 'news.show') {
+            return (bool) $settings['on_posts'];
+        }
+        if (in_array($name, ['category.show', 'category.show.child'], true)) {
+            $slugs = $settings['category_slugs'];
+            foreach (['slug', 'parentSlug', 'childSlug'] as $param) {
+                $val = $route->parameter($param);
+                if (is_string($val) && in_array($val, $slugs, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+}
+
+if (! function_exists('popup_ads_payload')) {
+    /**
+     * এই রিকোয়েস্টে পপআপ দেখানোর ডেটা (JSON-এর জন্য অ্যারে), না দেখালে null।
+     */
+    function popup_ads_payload(?\Illuminate\Http\Request $request = null): ?array
+    {
+        $request ??= request();
+
+        if (! $request->isMethod('GET') || $request->ajax() || $request->routeIs('search')) {
+            return null;
+        }
+
+        $ua = (string) $request->userAgent();
+        if ($ua === '' || preg_match('/bot|crawl|spider|slurp|facebookexternalhit|lighthouse|pagespeed|headless|preview|monitor/i', $ua)) {
+            return null;
+        }
+
+        try {
+            $data = \Illuminate\Support\Facades\Cache::remember('popup_ads:data', 60, function () {
+                $settings = popup_ad_settings();
+                if (! $settings['enabled']) {
+                    return ['settings' => $settings, 'ads' => []];
+                }
+
+                $ads = \App\Models\PopupAd::query()->live()->limit($settings['max_ads'])->get()
+                    ->map(fn (\App\Models\PopupAd $ad) => [
+                        'id' => $ad->id,
+                        'img' => '/' . ltrim($ad->image, '/'),
+                        'imgMobile' => $ad->image_mobile ? '/' . ltrim($ad->image_mobile, '/') : null,
+                        'href' => popup_ad_clean_link($ad->link)
+                            ? route('popup-ad.click', ['popupAd' => $ad->id, 's' => popup_ad_click_sig($ad->id)], false)
+                            : null,
+                        'view' => route('popup-ad.view', ['popupAd' => $ad->id], false),
+                    ])->all();
+
+                return ['settings' => $settings, 'ads' => $ads];
+            });
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $settings = $data['settings'];
+        if (! $settings['enabled'] || $data['ads'] === [] || ! popup_ad_request_matches($settings, $request)) {
+            return null;
+        }
+
+        return [
+            'delay' => $settings['delay_seconds'] * 1000,
+            'gap' => $settings['gap_seconds'] * 1000,
+            'repeat' => $settings['repeat_mode'],
+            'hours' => $settings['repeat_hours'],
+            // সেটিং/অ্যাড বদলালে ব্রাউজারের "দেখা হয়েছে" স্মৃতি নতুন করে শুরু হবে
+            'v' => substr(sha1(json_encode([$settings, array_column($data['ads'], 'id')])), 0, 10),
+            'ads' => $data['ads'],
+        ];
+    }
+}

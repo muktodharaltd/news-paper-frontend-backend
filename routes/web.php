@@ -89,6 +89,15 @@ Route::get('/ad/click/{advertisement}', AdvertisementClickController::class)
     ->middleware('throttle:120,1')
     ->name('advertisement.click');
 
+Route::get('/popup-ad/click/{popupAd}', [\App\Http\Controllers\PopupAdPublicController::class, 'click'])
+    ->whereNumber('popupAd')
+    ->middleware('throttle:120,1')
+    ->name('popup-ad.click');
+Route::post('/popup-ad/view/{popupAd}', [\App\Http\Controllers\PopupAdPublicController::class, 'view'])
+    ->whereNumber('popupAd')
+    ->middleware('throttle:60,1')
+    ->name('popup-ad.view');
+
 Route::get('/ad/queue-click/{queueItem}', \App\Http\Controllers\AdvertisementQueueClickController::class)
     ->whereNumber('queueItem')
     ->middleware('throttle:120,1')
@@ -200,6 +209,14 @@ Route::prefix('admin')
             Route::middleware('feature:advertisements.manage')->group(function (): void {
                 Route::put('/advertisements/google-slots', [App\Http\Controllers\Admin\AdvertisementController::class, 'updateBulkGoogleSlots'])->name('advertisements.google-slots.update');
                 Route::get('/advertisements', [App\Http\Controllers\Admin\AdvertisementController::class, 'index'])->name('advertisements.index');
+                Route::get('/advertisements/popup-ads', [App\Http\Controllers\Admin\PopupAdController::class, 'index'])->name('popup-ads.index');
+                Route::put('/advertisements/popup-ads/settings', [App\Http\Controllers\Admin\PopupAdController::class, 'updateSettings'])->name('popup-ads.settings');
+                Route::post('/advertisements/popup-ads', [App\Http\Controllers\Admin\PopupAdController::class, 'store'])->name('popup-ads.store');
+                Route::get('/advertisements/popup-ads/{id}/edit', [App\Http\Controllers\Admin\PopupAdController::class, 'edit'])->whereNumber('id')->name('popup-ads.edit');
+                Route::put('/advertisements/popup-ads/{id}', [App\Http\Controllers\Admin\PopupAdController::class, 'update'])->whereNumber('id')->name('popup-ads.update');
+                Route::post('/advertisements/popup-ads/{id}/toggle', [App\Http\Controllers\Admin\PopupAdController::class, 'toggle'])->whereNumber('id')->name('popup-ads.toggle');
+                Route::post('/advertisements/popup-ads/{id}/move', [App\Http\Controllers\Admin\PopupAdController::class, 'move'])->whereNumber('id')->name('popup-ads.move');
+                Route::delete('/advertisements/popup-ads/{id}', [App\Http\Controllers\Admin\PopupAdController::class, 'destroy'])->whereNumber('id')->name('popup-ads.destroy');
                 Route::get('/advertisements/photocard-ads', [App\Http\Controllers\Admin\PhotocardAdController::class, 'index'])->name('advertisements.photocard-ads.index');
                 Route::post('/advertisements/photocard-ads/{categoryId}', [App\Http\Controllers\Admin\PhotocardAdController::class, 'update'])->name('advertisements.photocard-ads.update');
                 Route::delete('/advertisements/photocard-ads/{categoryId}', [App\Http\Controllers\Admin\PhotocardAdController::class, 'destroy'])->name('advertisements.photocard-ads.destroy');
