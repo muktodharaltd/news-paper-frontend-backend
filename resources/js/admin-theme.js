@@ -396,6 +396,8 @@ function adminCkeditorConfig(extra = {}) {
         removeButtons: 'Paste,PasteFromWord',
         removePlugins: 'contextmenu',
         extraPlugins: 'divarea,adminpaste',
+        // পোস্ট বিবরণের ছবি/স্লাইডার (figure.post-image, div.post-slider) CKEditor যেন না মুছে ফেলে
+        extraAllowedContent: 'figure(post-image*); div(post-slider); img[!src,alt,loading,decoding]',
         versionCheck: false,
         ...extra,
     };

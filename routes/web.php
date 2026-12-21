@@ -40,6 +40,15 @@ if (app()->environment('local')) {
 // Public frontend routes (all non-admin, non-API pages)
 Route::get('/', [FrontendHomeController::class, 'index'])->name('home');
 
+// SEO: robots.txt, sitemap, news sitemap, RSS (ডোমেইন admin meta থেকে; /{slug} এর আগে থাকতে হবে)
+Route::get('/robots.txt', [\App\Http\Controllers\SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [\App\Http\Controllers\SeoController::class, 'index'])->name('seo.sitemap');
+Route::get('/sitemap-static.xml', [\App\Http\Controllers\SeoController::class, 'static'])->name('seo.sitemap.static');
+Route::get('/sitemap-posts-{page}.xml', [\App\Http\Controllers\SeoController::class, 'posts'])
+    ->whereNumber('page')->name('seo.sitemap.posts');
+Route::get('/news-sitemap.xml', [\App\Http\Controllers\SeoController::class, 'news'])->name('seo.sitemap.news');
+Route::get('/feed', [\App\Http\Controllers\SeoController::class, 'feed'])->name('seo.feed');
+
 // Search (post, gallery, video – one list, category-style)
 Route::get('/search', [FrontendSearchController::class, 'index'])->name('search');
 Route::get('/topic/{slug}', [FrontendSearchController::class, 'index'])->name('topic.show');
@@ -139,6 +148,9 @@ Route::prefix('admin')
             Route::middleware('feature:posts.manage')->group(function (): void {
                 Route::get('/posts/pick-image', [PostController::class, 'pickImage'])->name('posts.pick-image');
                 Route::post('/posts/pick-image', [PostController::class, 'applyPickedImage'])->name('posts.pick-image.apply');
+                Route::post('/posts/content-image', [PostController::class, 'uploadContentImage'])
+                    ->middleware('throttle:120,1')
+                    ->name('posts.content-image');
                 Route::post('/posts/reporters/quick-store', [ReporterController::class, 'quickStore'])->name('posts.reporters.quick-store');
                 Route::post('/topics/quick-store', [App\Http\Controllers\Admin\TopicController::class, 'quickStore'])->name('topics.quick-store');
                 Route::get('/posts/create', [PostController::class, 'create'])->name('posts.create');

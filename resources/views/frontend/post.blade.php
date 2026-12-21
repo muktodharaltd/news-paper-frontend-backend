@@ -5,6 +5,7 @@ $postShareImage = $post->image
     ? share_og_image_url($post->image, $post->id, $postOgVersion)
     : '';
 $postShareDescription = share_meta_description($post->description, $post->title);
+$postImageSize = $post->image ? seo_image_size($post->image) : null;
 @endphp
 @php $detailsMenuAdPreload = ad_slot_image_href('details_below_menu'); @endphp
 @if($detailsMenuAdPreload)
@@ -16,9 +17,12 @@ $postShareDescription = share_meta_description($post->description, $post->title)
     <x-slot:title>{{ $postShareTitle }}</x-slot>
     @if($postShareImage !== '')
     <x-slot:metaImage>{{ $postShareImage }}</x-slot>
-    <x-slot:metaImageWidth>600</x-slot>
-    <x-slot:metaImageHeight>338</x-slot>
+    @if($postImageSize)
+    <x-slot:metaImageWidth>{{ $postImageSize[0] }}</x-slot>
+    <x-slot:metaImageHeight>{{ $postImageSize[1] }}</x-slot>
     @endif
+    @endif
+    <x-slot:jsonLd>{!! post_structured_data_json($post) !!}</x-slot>
     <x-slot:ogTitle>{{ $post->title }}</x-slot>
     <x-slot:ogImageAlt>{{ $post->title }}</x-slot>
     @if($postShareDescription !== '')

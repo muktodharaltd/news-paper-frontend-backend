@@ -166,6 +166,7 @@
                         {{-- Post Content --}}
                         <div id="post-description-field">
                             <label class="block text-sm font-normal text-slate-900 mb-2 ml-0.5">Post Description <span class="text-rose-500">*</span></label>
+                            @include('admin.posts.partials.content-images')
                             <div class="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white shadow-sm">
                                 <textarea id="editor" name="description">{{ old('description', $post->description) }}</textarea>
                             </div>
@@ -387,6 +388,7 @@
 @endsection
 
 @push('scripts')
+@vite('resources/js/post-content-images.js')
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const subtitleToggle = document.getElementById('toggle-post-subtitle');
@@ -1065,7 +1067,9 @@
         }
 
         adminLoadCkeditor(function () {
-            adminCkeditorReplace('editor', { height: 400 });
+            adminCkeditorReplace('editor', { height: 400, removeButtons: 'Paste,PasteFromWord,Image' }, function (editor) {
+                if (window.PostContentImages) { window.PostContentImages.attach(editor); }
+            });
         });
     }
 

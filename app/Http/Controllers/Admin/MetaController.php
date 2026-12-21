@@ -28,6 +28,7 @@ class MetaController extends Controller
         $validated = $request->validate([
             'site_name' => ['nullable', 'string', 'max:255'],
             'site_name_bn' => ['nullable', 'string', 'max:255'],
+            'site_url' => ['nullable', 'string', 'max:255'],
             'site_title' => ['nullable', 'string', 'max:255'],
             'site_keywords' => ['nullable', 'string', 'max:500'],
             'site_email' => ['nullable', 'email', 'max:255'],
@@ -72,6 +73,20 @@ class MetaController extends Controller
             $validated['site_icon'] = store_public_upload($request->file('site_icon'), 'meta');
         } else {
             unset($validated['site_icon']);
+        }
+
+        // সাইটের ডোমেইন: ফাঁকা থাকলে ব্রাউজারের ডোমেইন ব্যবহার হবে; দিলে কড়া যাচাই
+        $rawSiteUrl = trim((string) ($validated['site_url'] ?? ''));
+        if ($rawSiteUrl === '') {
+            $validated['site_url'] = null;
+        } else {
+            $normalizedSiteUrl = normalize_site_url($rawSiteUrl);
+            if ($normalizedSiteUrl === null) {
+                return redirect()->back()
+                    ->withErrors(['site_url' => 'সাইটের ডোমেইন সঠিক ফরম্যাটে দিন — যেমন https://example.com (শুধু ডোমেইন, কোনো পাথ বা স্পেস ছাড়া; লাইভ সাইটে https লাগবে)।'])
+                    ->withInput();
+            }
+            $validated['site_url'] = $normalizedSiteUrl;
         }
 
         $validated['extra_social_links'] = [];

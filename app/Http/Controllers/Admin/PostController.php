@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Post;
 use App\Models\Reporter;
 use App\Models\Topic;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -211,7 +212,14 @@ class PostController extends Controller
             }
         }
 
+        $oldContentImageIds = post_content_image_ids_in_html($post->description);
         $post->update($data);
+
+        // বিবরণ থেকে সরানো ছবির ফাইল (অন্য পোস্টে না থাকলে) মুছে ফেলা
+        $removedContentImageIds = array_diff($oldContentImageIds, post_content_image_ids_in_html($post->description));
+        if ($removedContentImageIds !== []) {
+            delete_unreferenced_post_content_images($removedContentImageIds);
+        }
 
         // Sync categories
         if ($request->has('category_ids')) {
@@ -354,11 +362,37 @@ class PostController extends Controller
         return redirect()->route('admin.posts.create');
     }
 
+    /**
+     * বিবরণের ভেতরের ছবি আপলোড (এডিটরের "ছবি যোগ করুন" বাটন)। JSON ফেরত দেয়।
+     */
+    public function uploadContentImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'image' => 'required|file|mimes:jpeg,jpg,png,webp|max:10240',
+        ], [
+            'image.required' => 'ছবি বাছাই করুন।',
+            'image.file'     => 'ছবিটি আপলোড করা যায়নি।',
+            'image.mimes'    => 'শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে।',
+            'image.max'      => 'ছবিটি ১০ MB এর বেশি। ছোট ছবি দিন।',
+            'image.uploaded' => 'আপলোড ব্যর্থ হয়েছে। ছবি ছোট করে আবার চেষ্টা করুন।',
+        ]);
+
+        try {
+            $stored = store_post_content_image($request->file('image'));
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($stored);
+    }
+
     public function destroy($id)
     {
         $post = Post::findOrFail($id);
         $this->deletePostImageIfUnused($post->image, $post->id);
+        $contentImageIds = post_content_image_ids_in_html($post->description);
         $post->delete();
+        delete_unreferenced_post_content_images($contentImageIds);
         return redirect()->route('admin.posts.index')->with('success', 'Post deleted successfully!');
     }
 
@@ -377,7 +411,9 @@ class PostController extends Controller
 
         foreach (Post::whereIn('id', $ids)->get() as $post) {
             $this->deletePostImageIfUnused($post->image, $post->id);
+            $contentImageIds = post_content_image_ids_in_html($post->description);
             $post->delete();
+            delete_unreferenced_post_content_images($contentImageIds);
             $deleted++;
         }
 

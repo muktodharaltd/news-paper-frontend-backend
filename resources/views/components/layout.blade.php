@@ -209,16 +209,29 @@
     @if(!empty(optional($siteMeta)->site_description) && ! isset($ogTitle))
     <meta name="description" content="{{ $siteMeta->site_description }}">
     @endif
-    @if(!empty(optional($siteMeta)->site_icon))
+    @php $__iconVariants = site_icon_variant_urls(); @endphp
+    @if($__iconVariants)
+    {{-- Google favicon: ৪৮px এর গুণিতক চারকোনা PNG --}}
+    <link rel="icon" type="image/png" sizes="48x48" href="{{ $__iconVariants[48] }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ $__iconVariants[96] }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ $__iconVariants[192] }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ $__iconVariants[180] }}">
+    @elseif(!empty(optional($siteMeta)->site_icon))
     <link rel="icon" href="{{ storage_image_url($siteMeta->site_icon) }}" type="image/png">
     @endif
+    @if(request()->routeIs('search'))
+    <meta name="robots" content="noindex,follow">
+    @else
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+    @endif
+    <link rel="alternate" type="application/rss+xml" title="{{ site_name_bn() }}" href="{{ site_base_url() }}/feed">
 
     {{-- Open Graph: শেয়ার প্রিভিউ — ইমেজ + টাইটেল; image-এর নিচের site name/domain বাদ (নিচের URL domain থাকবে) --}}
     @php
     $hasShareMeta = (isset($metaImage) && $metaImage !== '') || isset($ogTitle);
     $publicSiteName = site_name_bn();
     $shareTitle = $ogTitle ?? $title ?? $publicSiteName;
-    $sharePageUrl = isset($shareUrl) && trim((string) $shareUrl) !== '' ? trim((string) $shareUrl) : url()->current();
+    $sharePageUrl = seo_url(isset($shareUrl) && trim((string) $shareUrl) !== '' ? trim((string) $shareUrl) : url()->current());
     $shareDescription = isset($ogDescription) ? trim((string) $ogDescription) : '';
     $shareImageUrlHttps = isset($metaImage) ? trim((string) $metaImage) : '';
     if ($shareImageUrlHttps === '' && $hasShareMeta && ! empty(optional($siteMeta)->site_logo)) {
@@ -265,8 +278,17 @@
     @endif
     @else
     {{-- সাধারণ পেজ: শেয়ার করলে সাইটের ডিফল্ট --}}
+    @php
+    $__canonical = seo_url(url()->current());
+    if ((int) request()->query('page', 1) > 1 && ! request()->routeIs('search')) {
+        $__canonical .= '?page=' . (int) request()->query('page');
+    }
+    @endphp
+    @unless(request()->routeIs('search'))
+    <link rel="canonical" href="{{ $__canonical }}">
+    @endunless
     <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:url" content="{{ $__canonical }}">
     <meta property="og:title" content="{{ $title ?? $publicSiteName }}">
     @if(!empty(optional($siteMeta)->site_description))
     <meta property="og:description" content="{{ $siteMeta->site_description }}">
@@ -276,7 +298,7 @@
     @endif
     <meta property="og:site_name" content="{{ $publicSiteName }}">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:url" content="{{ url()->current() }}">
+    <meta name="twitter:url" content="{{ $__canonical }}">
     <meta name="twitter:title" content="{{ $title ?? $publicSiteName }}">
     @if(!empty(optional($siteMeta)->site_description))
     <meta name="twitter:description" content="{{ $siteMeta->site_description }}">
@@ -287,6 +309,9 @@
     @endif
 
     <script type="application/ld+json">{!! site_structured_data_json() !!}</script>
+    @isset($jsonLd)
+    <script type="application/ld+json">{!! $jsonLd !!}</script>
+    @endisset
 
     @php
     $__primary = optional($siteMeta)->primary_color ?? null;

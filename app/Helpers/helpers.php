@@ -356,8 +356,8 @@ if (! function_exists('post_featured_image_spec')) {
     function post_featured_image_spec(): array
     {
         return [
-            'width' => 600,
-            'height' => 338,
+            'width' => 900,
+            'height' => 506,
             'jpeg_quality' => 85,
         ];
     }
@@ -1227,6 +1227,11 @@ if (! function_exists('is_empty_description_paragraph_inner')) {
      */
     function is_empty_description_paragraph_inner(string $inner): bool
     {
+        // ছবি/ভিডিও এম্বেড থাকলে প্যারাটি খালি নয় (নইলে <p><img></p> মুছে যেত)
+        if (preg_match('/<(img|iframe|video)\b/i', $inner)) {
+            return false;
+        }
+
         $normalized = preg_replace('/<(br|hr)\b[^>]*\/?>/i', '', $inner) ?? $inner;
         $text = html_entity_decode(strip_tags($normalized), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = str_replace(["\xc2\xa0", "\u{00a0}"], '', $text);
@@ -1372,6 +1377,10 @@ if (! function_exists('sanitize_post_description_for_storage')) {
         if (trim($html) === '') {
             return $html;
         }
+
+        // মোবাইল marker → ছবি/স্লাইডার, তারপর allowlist sanitizer (script/on*/বাইরের ছবি বাদ)
+        $html = expand_post_content_markers($html);
+        $html = sanitize_post_description_html($html);
 
         $html = strip_post_description_bold_styles($html);
         $html = split_post_description_double_br_paragraphs($html);
@@ -1641,7 +1650,7 @@ if (! function_exists('site_structured_data_json')) {
     function site_structured_data_json(): string
     {
         $meta = site_meta_record();
-        $siteUrl = front_home_url();
+        $siteUrl = site_base_url() . '/';
         $name = site_name_bn();
         $englishName = trim((string) (optional($meta)->site_name ?? ''));
         $alternateNames = array_values(array_unique(array_filter([
@@ -1661,6 +1670,22 @@ if (! function_exists('site_structured_data_json')) {
             $website['alternateName'] = $alternateNames;
         }
 
+        $siteDescription = trim((string) (optional($meta)->site_description ?? ''));
+        if ($siteDescription !== '') {
+            $website['description'] = $siteDescription;
+        }
+        $website['inLanguage'] = 'bn';
+
+        // সাইটের নিজস্ব সার্চ বক্স (Google এ সাইট-সার্চ)
+        $website['potentialAction'] = [
+            '@type' => 'SearchAction',
+            'target' => [
+                '@type' => 'EntryPoint',
+                'urlTemplate' => rtrim($siteUrl, '/') . '/search?q={search_term_string}',
+            ],
+            'query-input' => 'required name=search_term_string',
+        ];
+
         $sitelinks = site_search_sitelinks();
         if ($sitelinks !== []) {
             $website['hasPart'] = array_map(
@@ -1676,11 +1701,39 @@ if (! function_exists('site_structured_data_json')) {
             'url' => $siteUrl,
         ];
 
+        if ($alternateNames !== []) {
+            $organization['alternateName'] = $alternateNames;
+        }
+
+        // সোশ্যাল প্রোফাইল (Google এগুলো দেখে সাইটকে চেনে) — admin meta এর লিংক, শুধু বৈধ https
+        $sameAs = [];
+        foreach (['facebook_link', 'twitter_link', 'instagram_link', 'youtube_link'] as $field) {
+            $link = trim((string) (optional($meta)->{$field} ?? ''));
+            // শুধু আসল প্রোফাইল-লিংক (https://x.com/ বা https://youtube.com এর মতো ফাঁকা হোমপেজ নয়)
+            $path = trim((string) parse_url($link, PHP_URL_PATH), '/');
+            if ($link !== '' && filter_var($link, FILTER_VALIDATE_URL) && preg_match('#^https://#i', $link) && $path !== '') {
+                $sameAs[] = $link;
+            }
+        }
+        if ($sameAs !== []) {
+            $organization['sameAs'] = array_values(array_unique($sameAs));
+        }
+
+        $email = trim((string) (optional($meta)->site_email ?? ''));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $organization['email'] = $email;
+        }
+        $phone = trim((string) (optional($meta)->site_number ?? ''));
+        if ($phone !== '') {
+            $organization['telephone'] = $phone;
+        }
+        // address_1 ঘরে আপনার সাইটে কপিরাইট নোটিশ আছে, আসল ঠিকানা নয় — তাই schema তে ঠিকানা দেওয়া হয় না
+
         $logo = trim((string) (optional($meta)->site_logo ?? ''));
         if ($logo !== '') {
             $organization['logo'] = [
                 '@type' => 'ImageObject',
-                'url' => str_replace('http://', 'https://', storage_image_url($logo)),
+                'url' => seo_media_url($logo),
             ];
         }
 
@@ -1691,7 +1744,7 @@ if (! function_exists('site_structured_data_json')) {
                 '@type' => 'SiteNavigationElement',
                 '@id' => $siteUrl . '#nav-' . ($index + 1),
                 'name' => $link['name'],
-                'url' => $link['url'],
+                'url' => seo_url($link['url']),
                 'isPartOf' => ['@id' => $siteUrl . '#website'],
             ];
         }
@@ -1706,7 +1759,7 @@ if (! function_exists('site_structured_data_json')) {
                         '@type' => 'ListItem',
                         'position' => $index + 1,
                         'name' => $link['name'],
-                        'url' => $link['url'],
+                        'url' => seo_url($link['url']),
                     ],
                     array_keys($sitelinks),
                     $sitelinks,
@@ -2012,7 +2065,8 @@ if (! function_exists('site_domain')) {
     /** সাইট ডোমেইন — news24bd.tv (www ছাড়া)। */
     function site_domain(): string
     {
-        $host = share_site_label();
+        $configured = normalize_site_url(optional(site_meta_record())->site_url);
+        $host = $configured !== null ? (string) parse_url($configured, PHP_URL_HOST) : share_site_label();
         if ($host === '') {
             return '';
         }
@@ -2382,5 +2436,865 @@ if (! function_exists('bangladesh_topic_ids_for_location_names')) {
         }
 
         return array_values(array_unique($ids));
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| পোস্ট বিবরণের ভেতরের ছবি / স্লাইডার
+|--------------------------------------------------------------------------
+| ছবি public/posts/content/{12-অক্ষরের-id}.jpg তে সেভ হয় (সবসময় re-encode করা JPEG)।
+| বিবরণে সংরক্ষিত HTML:
+|   একক ছবি : <figure class="post-image post-image--full"><img src="/posts/content/ID.jpg" alt=""></figure>
+|   স্লাইডার: <div class="post-slider"><img ...><img ...></div>
+| মোবাইল textarea তে লম্বা HTML এর বদলে ছোট marker: [ছবি:ID] / [ছবি:ID:center] / [স্লাইড:ID1,ID2]
+*/
+
+if (! function_exists('post_content_image_dir')) {
+    function post_content_image_dir(): string
+    {
+        return 'posts/content';
+    }
+}
+
+if (! function_exists('post_content_image_url')) {
+    function post_content_image_url(string $id): string
+    {
+        return '/' . post_content_image_dir() . '/' . $id . '.jpg';
+    }
+}
+
+if (! function_exists('post_content_image_id_is_valid')) {
+    function post_content_image_id_is_valid(string $id): bool
+    {
+        return (bool) preg_match('/^[a-z0-9]{12}$/', $id);
+    }
+}
+
+if (! function_exists('post_content_image_exists')) {
+    function post_content_image_exists(string $id): bool
+    {
+        return post_content_image_id_is_valid($id)
+            && is_file(public_path(post_content_image_dir() . '/' . $id . '.jpg'));
+    }
+}
+
+if (! function_exists('store_post_content_image')) {
+    /**
+     * বিবরণের ছবি আপলোড: আসল ধরন যাচাই → GD দিয়ে re-encode (EXIF/লুকানো কোড মুছে যায়) → প্রস্থ সর্বোচ্চ 900px।
+     *
+     * @return array{id: string, url: string}
+     *
+     * @throws \RuntimeException ছবি প্রসেস করা না গেলে (বার্তা সরাসরি admin কে দেখানো যায়)
+     */
+    function store_post_content_image(UploadedFile $file): array
+    {
+        $path = $file->getRealPath() ?: '';
+        if ($path === '' || ! extension_loaded('gd')) {
+            throw new \RuntimeException('ছবি প্রসেস করা যায়নি।');
+        }
+
+        // এক্সটেনশন নয়, ফাইলের আসল ভেতরের ধরন দেখা হয়
+        $info = @getimagesize($path);
+        $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            throw new \RuntimeException('শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে।');
+        }
+
+        // মেমরি বোমা ঠেকাতে মাপ সীমা
+        $srcW = (int) $info[0];
+        $srcH = (int) $info[1];
+        if ($srcW < 1 || $srcH < 1 || $srcW > 12000 || $srcH > 12000 || ($srcW * $srcH) > 40_000_000) {
+            throw new \RuntimeException('ছবির মাপ খুব বড়। ছোট করে আবার দিন।');
+        }
+
+        $image = create_gd_image_from_path($path, $mime);
+        if (! $image instanceof \GdImage) {
+            throw new \RuntimeException('ছবিটি পড়া যায়নি। অন্য ছবি দিন।');
+        }
+
+        $w = imagesx($image);
+        $h = imagesy($image);
+        // main image এর মতো প্রস্থ সর্বোচ্চ 900px (ratio ঠিক রেখে, কাটা হয় না); লম্বা ছবির উচ্চতা সর্বোচ্চ 1200px
+        $scale = min(1, 900 / $w, 1200 / $h);
+        $newW = max(1, (int) round($w * $scale));
+        $newH = max(1, (int) round($h * $scale));
+
+        $canvas = imagecreatetruecolor($newW, $newH);
+        if (! $canvas instanceof \GdImage) {
+            imagedestroy($image);
+            throw new \RuntimeException('ছবি প্রসেস করা যায়নি।');
+        }
+
+        // PNG/WebP এর স্বচ্ছ অংশ সাদা হবে
+        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+        imagecopyresampled($canvas, $image, 0, 0, 0, 0, $newW, $newH, $w, $h);
+        imagedestroy($image);
+
+        ob_start();
+        $ok = imagejpeg($canvas, null, 85);
+        $binary = ob_get_clean();
+        imagedestroy($canvas);
+
+        if (! $ok || ! is_string($binary) || $binary === '') {
+            throw new \RuntimeException('ছবি সেভ করা যায়নি।');
+        }
+
+        $dir = public_path(post_content_image_dir());
+        if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {
+            throw new \RuntimeException('ছবি রাখার ফোল্ডার তৈরি করা যায়নি।');
+        }
+
+        do {
+            $id = Str::lower(Str::random(12));
+        } while (is_file($dir . '/' . $id . '.jpg'));
+
+        if (file_put_contents($dir . '/' . $id . '.jpg', $binary) === false) {
+            throw new \RuntimeException('ছবি সেভ করা যায়নি।');
+        }
+        @chmod($dir . '/' . $id . '.jpg', 0644);
+
+        return ['id' => $id, 'url' => post_content_image_url($id)];
+    }
+}
+
+if (! function_exists('post_content_image_ids_in_html')) {
+    /** @return array<int, string> */
+    function post_content_image_ids_in_html(?string $html): array
+    {
+        if (! is_string($html) || $html === '') {
+            return [];
+        }
+
+        preg_match_all('#/posts/content/([a-z0-9]{12})\.jpg#', $html, $m);
+
+        return array_values(array_unique($m[1] ?? []));
+    }
+}
+
+if (! function_exists('delete_unreferenced_post_content_images')) {
+    /**
+     * এই id গুলোর ছবি অন্য কোনো পোস্টে ব্যবহার না হলে মুছে দেয়।
+     *
+     * @param  array<int, string>  $ids
+     */
+    function delete_unreferenced_post_content_images(array $ids, ?int $ignorePostId = null): void
+    {
+        foreach ($ids as $id) {
+            if (! is_string($id) || ! post_content_image_id_is_valid($id)) {
+                continue;
+            }
+
+            $query = \App\Models\Post::query()
+                ->where('description', 'like', '%/' . post_content_image_dir() . '/' . $id . '.jpg%');
+            if ($ignorePostId) {
+                $query->where('id', '!=', $ignorePostId);
+            }
+            if ($query->exists()) {
+                continue;
+            }
+
+            $file = public_path(post_content_image_dir() . '/' . $id . '.jpg');
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+    }
+}
+
+if (! function_exists('post_content_figure_html')) {
+    function post_content_figure_html(string $id, string $align = 'full'): string
+    {
+        if (! in_array($align, ['full', 'center', 'left', 'right'], true)) {
+            $align = 'full';
+        }
+
+        return '<figure class="post-image post-image--' . $align . '">'
+            . '<img src="' . post_content_image_url($id) . '" alt="" loading="lazy" decoding="async">'
+            . '</figure>';
+    }
+}
+
+if (! function_exists('post_content_slider_html')) {
+    /** @param  array<int, string>  $ids */
+    function post_content_slider_html(array $ids): string
+    {
+        $ids = array_values(array_filter($ids, 'post_content_image_exists'));
+        if ($ids === []) {
+            return '';
+        }
+        if (count($ids) === 1) {
+            return post_content_figure_html($ids[0]);
+        }
+
+        $imgs = '';
+        foreach ($ids as $id) {
+            $imgs .= '<img src="' . post_content_image_url($id) . '" alt="" loading="lazy" decoding="async">';
+        }
+
+        return '<div class="post-slider">' . $imgs . '</div>';
+    }
+}
+
+if (! function_exists('expand_post_content_markers')) {
+    /**
+     * মোবাইল admin এর marker ([ছবি:ID], [স্লাইড:ID1,ID2]) কে আসল HTML এ বদলায়।
+     * যে id এর ছবি আমাদের folder এ নেই সেই marker চুপচাপ বাদ যায়।
+     */
+    function expand_post_content_markers(string $html): string
+    {
+        if (! str_contains($html, '[ছবি:') && ! str_contains($html, '[স্লাইড:')) {
+            return $html;
+        }
+
+        $single = static function (array $m): string {
+            $id = $m[1];
+            if (! post_content_image_exists($id)) {
+                return '';
+            }
+
+            return post_content_figure_html($id, $m[2] ?? 'full');
+        };
+        $slider = static function (array $m): string {
+            $ids = array_map('trim', explode(',', $m[1]));
+
+            return post_content_slider_html(array_slice($ids, 0, 30));
+        };
+
+        $singlePattern = '\[ছবি:([a-z0-9]{12})(?::(full|center|left|right))?\]';
+        $sliderPattern = '\[স্লাইড:([a-z0-9]{12}(?:\s*,\s*[a-z0-9]{12})*)\]';
+
+        // marker যদি নিজে <p> এর ভেতরে একা থাকে, <p> সহ বদলাই (figure কে <p> এর ভেতরে রাখা অবৈধ)
+        $html = preg_replace_callback('#<p\b[^>]*>\s*(?:<br\s*/?>\s*)*' . $singlePattern . '\s*(?:<br\s*/?>\s*)*</p>#u', $single, $html) ?? $html;
+        $html = preg_replace_callback('#<p\b[^>]*>\s*(?:<br\s*/?>\s*)*' . $sliderPattern . '\s*(?:<br\s*/?>\s*)*</p>#u', $slider, $html) ?? $html;
+        $html = preg_replace_callback('#' . $singlePattern . '#u', $single, $html) ?? $html;
+        $html = preg_replace_callback('#' . $sliderPattern . '#u', $slider, $html) ?? $html;
+
+        return $html;
+    }
+}
+
+if (! function_exists('sanitize_post_description_html')) {
+    /**
+     * Allowlist ভিত্তিক HTML sanitizer: শুধু নির্দিষ্ট tag/attribute থাকে।
+     * <script>, on* attribute, javascript: লিংক, বাইরের <img src> সব বাদ যায়।
+     */
+    function sanitize_post_description_html(string $html): string
+    {
+        if (trim($html) === '') {
+            return $html;
+        }
+
+        $allowedTags = [
+            'p', 'br', 'hr', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'sub', 'sup', 'small',
+            'a', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'span', 'pre', 'code',
+            'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
+            'img', 'figure', 'figcaption', 'div', 'iframe',
+        ];
+        // এগুলো ভেতরের লেখাসহ পুরো মুছে যায়
+        $dropTags = [
+            'script', 'style', 'object', 'embed', 'applet', 'form', 'input', 'button', 'select',
+            'textarea', 'svg', 'math', 'link', 'meta', 'base', 'noscript', 'template', 'frame',
+            'frameset', 'audio', 'video', 'source', 'canvas', 'head', 'title',
+        ];
+        $voidTags = ['br', 'hr', 'img'];
+        $safeStyleProps = [
+            'text-align', 'color', 'background-color', 'font-size', 'font-style', 'text-decoration',
+            'line-height', 'margin-left', 'padding-left', 'font-family',
+        ];
+        $figureClasses = [
+            'post-image', 'post-image--full', 'post-image--center', 'post-image--left', 'post-image--right',
+        ];
+        $iframeHosts = ['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com'];
+
+        $doc = new \DOMDocument('1.0', 'UTF-8');
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML(
+            '<?xml encoding="UTF-8"><html><body>' . $html . '</body></html>',
+            LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $body = $doc->getElementsByTagName('body')->item(0);
+        if (! $body instanceof \DOMElement) {
+            return '';
+        }
+
+        $cleanStyle = static function (string $style) use ($safeStyleProps): string {
+            $out = [];
+            foreach (explode(';', $style) as $decl) {
+                if (! str_contains($decl, ':')) {
+                    continue;
+                }
+                [$prop, $value] = array_map('trim', explode(':', $decl, 2));
+                $prop = strtolower($prop);
+                if (! in_array($prop, $safeStyleProps, true)) {
+                    continue;
+                }
+                if ($value === '' || ! preg_match('/^[#a-zA-Z0-9 .,%()\'"\-]+$/u', $value)
+                    || preg_match('/url\s*\(|expression|javascript|import/i', $value)) {
+                    continue;
+                }
+                $out[] = $prop . ': ' . $value;
+            }
+
+            return implode('; ', $out);
+        };
+
+        $safeUrl = static function (string $url): ?string {
+            $url = trim($url);
+            // কন্ট্রোল/হোয়াইটস্পেস দিয়ে স্কিম লুকানো ঠেকাতে
+            $probe = preg_replace('/[\x00-\x20\x7f]+/', '', $url) ?? '';
+            if ($probe === '') {
+                return null;
+            }
+            if (preg_match('#^(https?:|mailto:|tel:)#i', $probe) || $probe[0] === '/' || $probe[0] === '#') {
+                return $url;
+            }
+
+            return null;
+        };
+
+        $clean = null;
+        $clean = static function (\DOMNode $parent) use (
+            &$clean, $doc, $allowedTags, $dropTags, $voidTags, $cleanStyle, $safeUrl, $figureClasses, $iframeHosts
+        ): void {
+            foreach (iterator_to_array($parent->childNodes) as $node) {
+                if ($node instanceof \DOMComment || $node instanceof \DOMProcessingInstruction) {
+                    $parent->removeChild($node);
+
+                    continue;
+                }
+                if (! $node instanceof \DOMElement) {
+                    continue;
+                }
+
+                $tag = strtolower($node->tagName);
+
+                if (in_array($tag, $dropTags, true)) {
+                    $parent->removeChild($node);
+
+                    continue;
+                }
+
+                // div: শুধু আমাদের স্লাইডার রাখা হয়, বাকি div খুলে ভেতরের জিনিস রাখা হয়
+                $isSlider = $tag === 'div'
+                    && in_array('post-slider', preg_split('/\s+/', trim($node->getAttribute('class'))) ?: [], true);
+
+                if (! in_array($tag, $allowedTags, true) || ($tag === 'div' && ! $isSlider)) {
+                    $clean($node);
+                    while ($node->firstChild) {
+                        $parent->insertBefore($node->firstChild, $node);
+                    }
+                    $parent->removeChild($node);
+
+                    continue;
+                }
+
+                // attribute allowlist
+                $keep = [];
+                switch ($tag) {
+                    case 'a':
+                        $href = $safeUrl($node->getAttribute('href'));
+                        if ($href === null) {
+                            // লিংক অবৈধ হলে শুধু ভেতরের লেখা রাখি
+                            $clean($node);
+                            while ($node->firstChild) {
+                                $parent->insertBefore($node->firstChild, $node);
+                            }
+                            $parent->removeChild($node);
+
+                            continue 2;
+                        }
+                        $keep['href'] = $href;
+                        if (strtolower($node->getAttribute('target')) === '_blank') {
+                            $keep['target'] = '_blank';
+                            $keep['rel'] = 'noopener noreferrer';
+                        }
+                        break;
+
+                    case 'img':
+                        $src = trim($node->getAttribute('src'));
+                        // শুধু আমাদের নিজের folder এর ছবি (পুরো URL এলে path টুকু নেওয়া হয়)
+                        if (! preg_match('#^(?:https?://[^/\s]+)?(/posts/content/[a-z0-9]{12}\.jpg)$#', $src, $m)) {
+                            $parent->removeChild($node);
+
+                            continue 2;
+                        }
+                        $keep['src'] = $m[1];
+                        $keep['alt'] = mb_substr($node->getAttribute('alt'), 0, 200);
+                        $keep['loading'] = 'lazy';
+                        $keep['decoding'] = 'async';
+                        break;
+
+                    case 'figure':
+                        $classes = array_values(array_intersect(
+                            preg_split('/\s+/', trim($node->getAttribute('class'))) ?: [],
+                            $figureClasses
+                        ));
+                        if (! in_array('post-image', $classes, true)) {
+                            $classes[] = 'post-image';
+                        }
+                        $keep['class'] = implode(' ', array_unique($classes));
+                        break;
+
+                    case 'div': // শুধু slider এ আসে
+                        $keep['class'] = 'post-slider';
+                        break;
+
+                    case 'iframe':
+                        $src = trim($node->getAttribute('src'));
+                        $host = strtolower((string) parse_url($src, PHP_URL_HOST));
+                        if (! str_starts_with(strtolower($src), 'https://') || ! in_array($host, $iframeHosts, true)) {
+                            $parent->removeChild($node);
+
+                            continue 2;
+                        }
+                        $keep['src'] = $src;
+                        $keep['allowfullscreen'] = 'allowfullscreen';
+                        $keep['frameborder'] = '0';
+                        foreach (['width', 'height'] as $dim) {
+                            $v = $node->getAttribute($dim);
+                            if (preg_match('/^\d{1,4}%?$/', $v)) {
+                                $keep[$dim] = $v;
+                            }
+                        }
+                        break;
+
+                    case 'td':
+                    case 'th':
+                        foreach (['colspan', 'rowspan'] as $span) {
+                            $v = $node->getAttribute($span);
+                            if (preg_match('/^\d{1,2}$/', $v)) {
+                                $keep[$span] = $v;
+                            }
+                        }
+                        break;
+                }
+
+                if (! in_array($tag, ['img', 'iframe', 'figure', 'div'], true)) {
+                    $style = $cleanStyle($node->getAttribute('style'));
+                    if ($style !== '') {
+                        $keep['style'] = $style;
+                    }
+                }
+
+                foreach (iterator_to_array($node->attributes) as $attr) {
+                    $node->removeAttributeNode($attr);
+                }
+                foreach ($keep as $name => $value) {
+                    $node->setAttribute($name, $value);
+                }
+
+                if (! in_array($tag, $voidTags, true)) {
+                    $clean($node);
+                }
+            }
+        };
+
+        $clean($body);
+
+        // স্লাইডার: ভেতরে শুধু <img>; ২টির কম হলে একক ছবি/মুছে ফেলা
+        foreach (iterator_to_array($doc->getElementsByTagName('div')) as $div) {
+            $imgs = iterator_to_array($div->getElementsByTagName('img'));
+            while ($div->firstChild) {
+                $div->removeChild($div->firstChild);
+            }
+            if (count($imgs) >= 2) {
+                foreach ($imgs as $img) {
+                    $div->appendChild($img);
+                }
+            } elseif (count($imgs) === 1) {
+                $figure = $doc->createElement('figure');
+                $figure->setAttribute('class', 'post-image post-image--full');
+                $figure->appendChild($imgs[0]);
+                $div->parentNode?->replaceChild($figure, $div);
+            } else {
+                $div->parentNode?->removeChild($div);
+            }
+        }
+
+        // figure এর ভেতরে শুধু ছবি থাকবে (caption নেই); ছবি ছাড়া figure বাদ।
+        // ভেতরে কেউ লেখা টাইপ করে ফেললে সেটা ছবির নিচে সাধারণ প্যারা হয়ে যায় — লেখা হারায় না।
+        foreach (iterator_to_array($doc->getElementsByTagName('figure')) as $figure) {
+            $img = $figure->getElementsByTagName('img')->item(0);
+            if (! $img instanceof \DOMElement) {
+                $figure->parentNode?->removeChild($figure);
+
+                continue;
+            }
+
+            $extraText = '';
+            foreach ($figure->childNodes as $child) {
+                if ($child !== $img) {
+                    $extraText .= $child->textContent;
+                }
+            }
+            $extraText = trim(str_replace("\xc2\xa0", ' ', $extraText));
+
+            while ($figure->firstChild) {
+                $figure->removeChild($figure->firstChild);
+            }
+            $figure->appendChild($img);
+
+            if ($extraText !== '' && $figure->parentNode) {
+                $para = $doc->createElement('p');
+                $para->appendChild($doc->createTextNode($extraText));
+                $figure->parentNode->insertBefore($para, $figure->nextSibling);
+            }
+        }
+
+        $out = '';
+        foreach ($body->childNodes as $child) {
+            $out .= $doc->saveHTML($child);
+        }
+
+        return $out;
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| SEO: সাইটের ডোমেইন, sitemap/RSS/structured data এর সাহায্যকারী
+|--------------------------------------------------------------------------
+*/
+
+if (! function_exists('normalize_site_url')) {
+    /**
+     * Admin এর "সাইটের ডোমেইন" যাচাই ও স্বাভাবিক রূপ: https://example.com (শেষে / নেই, পাথ নেই)।
+     * ভুল হলে null। লাইভে শুধু https; http চলবে কেবল localhost/127.0.0.1 এ।
+     */
+    function normalize_site_url(?string $value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '' || preg_match('/[\s<>"\'\\\\]/u', $value)) {
+            return null;
+        }
+
+        if (! preg_match('#^https?://#i', $value)) {
+            $value = 'https://' . $value;
+        }
+
+        $parts = parse_url($value);
+        if (! is_array($parts) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['query']) || isset($parts['fragment'])) {
+            return null;
+        }
+
+        $path = $parts['path'] ?? '';
+        if ($path !== '' && $path !== '/') {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+        $host = strtolower((string) $parts['host']);
+        $isLocal = in_array($host, ['localhost', '127.0.0.1'], true);
+
+        if (! $isLocal && ! preg_match('/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $host)) {
+            return null;
+        }
+        if ($scheme !== 'https' && ! ($scheme === 'http' && $isLocal)) {
+            return null;
+        }
+        if (isset($parts['port']) && ! $isLocal) {
+            return null;
+        }
+
+        return $scheme . '://' . $host . (isset($parts['port']) ? ':' . (int) $parts['port'] : '');
+    }
+}
+
+if (! function_exists('site_base_url')) {
+    /**
+     * SEO লিংকের মূল ডোমেইন (শেষে / ছাড়া)। Admin meta তে দেওয়া থাকলে সেটা, নইলে বর্তমান ডোমেইন।
+     */
+    function site_base_url(): string
+    {
+        $configured = normalize_site_url(optional(site_meta_record())->site_url);
+        if ($configured !== null) {
+            return $configured;
+        }
+
+        return rtrim(front_home_url(), '/');
+    }
+}
+
+if (! function_exists('seo_url')) {
+    /**
+     * যেকোনো লিংকের ডোমেইনটা admin এর সাইট-ডোমেইনে বদলায় (ঘর ফাঁকা থাকলে যেমন আছে তেমন)।
+     * "/path" এর মতো আপেক্ষিক লিংকে ডোমেইন জুড়ে দেয়।
+     */
+    function seo_url(string $url): string
+    {
+        $configured = normalize_site_url(optional(site_meta_record())->site_url);
+        $url = trim($url);
+
+        if ($url === '') {
+            return $url;
+        }
+
+        if ($configured === null) {
+            return str_starts_with($url, '/') && ! str_starts_with($url, '//') ? rtrim(front_home_url(), '/') . $url : $url;
+        }
+
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+            return $configured . $url;
+        }
+
+        $parts = parse_url($url);
+        if (! is_array($parts) || empty($parts['host'])) {
+            return $url;
+        }
+
+        return $configured
+            . ($parts['path'] ?? '/')
+            . (isset($parts['query']) ? '?' . $parts['query'] : '')
+            . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+    }
+}
+
+if (! function_exists('seo_media_url')) {
+    /** আপলোড করা ছবির পূর্ণ (https) URL, সাইট-ডোমেইন সহ। */
+    function seo_media_url(?string $path): string
+    {
+        $url = storage_image_url($path);
+        if ($url === '') {
+            return '';
+        }
+
+        $url = seo_url($url);
+
+        // লাইভ (https) সাইটে ছবির লিংকও https; local http তে যেমন আছে
+        return str_starts_with(site_base_url(), 'https://') ? preg_replace('#^http://#', 'https://', $url) : $url;
+    }
+}
+
+if (! function_exists('seo_image_size')) {
+    /**
+     * আপলোড করা ছবির আসল [প্রস্থ, উচ্চতা] — মেটা/schema তে সঠিক মাপ বলার জন্য। না পেলে null।
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    function seo_image_size(?string $path): ?array
+    {
+        $path = trim((string) $path);
+        if ($path === '' || str_starts_with($path, 'http') || str_contains($path, '..')) {
+            return null;
+        }
+
+        $file = public_path(ltrim($path, '/'));
+        if (! is_file($file)) {
+            return null;
+        }
+
+        $info = @getimagesize($file);
+
+        return is_array($info) && $info[0] > 0 && $info[1] > 0 ? [(int) $info[0], (int) $info[1]] : null;
+    }
+}
+
+if (! function_exists('seo_post_url')) {
+    function seo_post_url($post): string
+    {
+        return site_base_url() . '/' . rawurlencode((string) $post->slug);
+    }
+}
+
+if (! function_exists('seo_category_url')) {
+    function seo_category_url($category): string
+    {
+        $base = site_base_url();
+        $parent = $category->parent_id ? ($category->relationLoaded('parent') ? $category->parent : $category->parent()->first()) : null;
+
+        if ($parent) {
+            return $base . '/category/' . rawurlencode((string) $parent->slug) . '/' . rawurlencode((string) $category->slug);
+        }
+
+        return $base . '/category/' . rawurlencode((string) $category->slug);
+    }
+}
+
+if (! function_exists('seo_xml')) {
+    /** XML এ নিরাপদ লেখা (অবৈধ কন্ট্রোল অক্ষর বাদ + escape)। */
+    function seo_xml(?string $value): string
+    {
+        $value = preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', (string) $value) ?? '';
+
+        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+}
+
+if (! function_exists('site_icon_variant_urls')) {
+    /**
+     * Google favicon নিয়ম: ৪৮px এর গুণিতক চারকোনা PNG (৪৮/৯৬/১৯২) + apple-touch-icon (১৮০)।
+     * admin এ আপলোড করা site_icon থেকে নিজে তৈরি হয় (প্রথমবার দরকারে), পরে ফাইল থেকেই নেয়।
+     *
+     * @return array<int, string>|null  [size => '/meta/icons/...png'], না হলে null
+     */
+    function site_icon_variant_urls(): ?array
+    {
+        static $resolved = false;
+        if ($resolved !== false) {
+            return $resolved;
+        }
+        $resolved = null;
+
+        try {
+            $icon = trim((string) (optional(site_meta_record())->site_icon ?? ''));
+            if ($icon === '' || str_starts_with($icon, 'http')) {
+                return null;
+            }
+
+            $source = public_path(ltrim($icon, '/'));
+            if (! is_file($source) || ! preg_match('/\.(png|jpe?g|webp|gif)$/i', $source) || ! extension_loaded('gd')) {
+                return null;
+            }
+
+            $key = substr(sha1($icon . '|' . filemtime($source)), 0, 10);
+            $dir = public_path('meta/icons');
+            $sizes = [48, 96, 192, 180];
+            $urls = [];
+            $missing = false;
+
+            foreach ($sizes as $size) {
+                $name = "icon-{$size}-{$key}.png";
+                $urls[$size] = '/meta/icons/' . $name;
+                $missing = $missing || ! is_file($dir . '/' . $name);
+            }
+
+            if ($missing) {
+                if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {
+                    return null;
+                }
+
+                foreach (glob($dir . '/icon-*.png') ?: [] as $old) {
+                    @unlink($old);
+                }
+
+                $image = create_gd_image_from_path($source);
+                if (! $image instanceof \GdImage) {
+                    return null;
+                }
+                $w = imagesx($image);
+                $h = imagesy($image);
+
+                foreach ($sizes as $size) {
+                    $canvas = imagecreatetruecolor($size, $size);
+                    if ($size === 180) {
+                        // iOS স্বচ্ছ অংশ কালো দেখায়, তাই সাদা
+                        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+                    } else {
+                        imagealphablending($canvas, false);
+                        imagesavealpha($canvas, true);
+                        imagefill($canvas, 0, 0, imagecolorallocatealpha($canvas, 0, 0, 0, 127));
+                        imagealphablending($canvas, true);
+                    }
+
+                    $scale = min($size / $w, $size / $h);
+                    $dw = max(1, (int) round($w * $scale));
+                    $dh = max(1, (int) round($h * $scale));
+                    imagecopyresampled($canvas, $image, (int) (($size - $dw) / 2), (int) (($size - $dh) / 2), 0, 0, $dw, $dh, $w, $h);
+                    imagepng($canvas, $dir . '/icon-' . $size . '-' . $key . '.png', 9);
+                    imagedestroy($canvas);
+                }
+                imagedestroy($image);
+            }
+
+            $resolved = $urls;
+        } catch (\Throwable) {
+            $resolved = null;
+        }
+
+        return $resolved;
+    }
+}
+
+if (! function_exists('post_structured_data_json')) {
+    /**
+     * পোস্টের পাতার NewsArticle + BreadcrumbList (Google News / Top stories এর জন্য)।
+     */
+    function post_structured_data_json($post): string
+    {
+        $base = site_base_url();
+        $url = seo_post_url($post);
+        $siteName = site_name_bn();
+        $meta = site_meta_record();
+
+        $publisher = ['@type' => 'NewsMediaOrganization', 'name' => $siteName, 'url' => $base . '/'];
+        $logo = trim((string) (optional($meta)->site_logo ?? ''));
+        if ($logo !== '') {
+            $publisher['logo'] = ['@type' => 'ImageObject', 'url' => seo_media_url($logo)];
+        }
+
+        $reporterName = trim((string) optional($post->reporter)->name);
+        $author = $reporterName !== ''
+            ? ['@type' => 'Person', 'name' => $reporterName]
+            : ['@type' => 'Organization', 'name' => $siteName, 'url' => $base . '/'];
+
+        $category = $post->categories->first();
+        $article = [
+            '@type' => 'NewsArticle',
+            '@id' => $url . '#article',
+            'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $url],
+            'url' => $url,
+            'headline' => mb_substr((string) $post->title, 0, 110),
+            'inLanguage' => 'bn',
+            'datePublished' => optional($post->created_at)->toAtomString(),
+            'dateModified' => optional($post->updated_at ?? $post->created_at)->toAtomString(),
+            'author' => $author,
+            'publisher' => $publisher,
+        ];
+
+        $image = seo_media_url($post->image);
+        if ($image !== '') {
+            $imageNode = ['@type' => 'ImageObject', 'url' => $image];
+            if ($size = seo_image_size($post->image)) {
+                $imageNode['width'] = $size[0];
+                $imageNode['height'] = $size[1];
+            }
+            $article['image'] = $imageNode;
+        }
+
+        $description = share_meta_description($post->description, $post->title);
+        if ($description !== '') {
+            $article['description'] = $description;
+        }
+        if ($category) {
+            $article['articleSection'] = $category->name;
+        }
+        $keywords = trim((string) $post->seo_keywords);
+        if ($keywords !== '') {
+            $article['keywords'] = $keywords;
+        }
+
+        $crumbs = [['name' => $siteName, 'url' => $base . '/']];
+        if ($category) {
+            if ($category->parent) {
+                $crumbs[] = ['name' => $category->parent->name, 'url' => $base . '/category/' . rawurlencode((string) $category->parent->slug)];
+            }
+            $crumbs[] = ['name' => $category->name, 'url' => seo_category_url($category)];
+        }
+        $crumbs[] = ['name' => (string) $post->title, 'url' => $url];
+
+        $breadcrumb = [
+            '@type' => 'BreadcrumbList',
+            '@id' => $url . '#breadcrumb',
+            'itemListElement' => array_map(
+                static fn (int $i, array $c): array => [
+                    '@type' => 'ListItem',
+                    'position' => $i + 1,
+                    'name' => $c['name'],
+                    'item' => $c['url'],
+                ],
+                array_keys($crumbs),
+                $crumbs,
+            ),
+        ];
+
+        return json_encode(
+            ['@context' => 'https://schema.org', '@graph' => [$article, $breadcrumb]],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+        ) ?: '{}';
     }
 }

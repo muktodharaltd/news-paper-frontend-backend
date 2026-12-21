@@ -7,6 +7,7 @@ window.Alpine = Alpine;
 Alpine.start();
 
 import './adsense-lazy';
+import './post-slider';
 
 /** Cache থাকলে img আগেই loaded — placeholder তখনও সরিয়ে দিন */
 function resolveImgPlaceholders() {

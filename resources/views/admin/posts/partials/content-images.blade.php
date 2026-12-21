@@ -1,0 +1,25 @@
+{{-- পোস্ট বিবরণে ছবি / স্লাইডার যোগের বাটন (create + edit)। JS: resources/js/post-content-images.js --}}
+<div id="pci-root" class="mb-3">
+    <div class="flex flex-wrap items-center gap-3">
+        <button type="button" id="pci-add"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.16-5.16a2.25 2.25 0 013.18 0l5.16 5.16m-1.5-1.5l1.41-1.41a2.25 2.25 0 013.18 0l2.25 2.25M3.75 21h16.5A1.5 1.5 0 0021.75 19.5v-15A1.5 1.5 0 0020.25 3H3.75a1.5 1.5 0 00-1.5 1.5v15A1.5 1.5 0 003.75 21zM15.75 8.25h.008v.008h-.008V8.25z"/></svg>
+            ছবি যোগ করুন
+        </button>
+        <span id="pci-status" class="text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></span>
+    </div>
+    <p class="mt-1.5 ml-0.5 text-xs text-slate-500 dark:text-slate-400">
+        একটি ছবি বাছলে একক ছবি বসবে, একসাথে একাধিক ছবি বাছলে স্লাইডার হবে। ছবি বসবে লেখার কার্সার যেখানে আছে সেখানে।
+        <span class="hidden md:inline">ছবিতে ক্লিক করলে সাজানোর অপশন আসবে; ছবি টেনে এনে ছেড়ে দিলেও হয়।</span>
+    </p>
+    <input type="file" id="pci-file" accept="image/*" multiple class="hidden">
+    <div id="pci-mobile-preview" class="hidden mt-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700"></div>
+</div>
+
+<script>
+    window.PostContentImagesConfig = {
+        uploadUrl: @json(route('admin.posts.content-image')),
+        csrf: @json(csrf_token()),
+        textareaId: 'editor',
+    };
+</script>

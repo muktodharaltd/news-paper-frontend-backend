@@ -23,6 +23,9 @@ AddDefaultCharset UTF-8
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
+    # robots.txt সবসময় Laravel থেকে আসবে (ডোমেইন/sitemap লিংক admin meta থেকে) — সার্ভারে পুরনো ফাইল থাকলেও
+    RewriteRule ^robots\.txt$ index.php [L]
+
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$

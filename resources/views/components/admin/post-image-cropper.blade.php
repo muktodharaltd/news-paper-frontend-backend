@@ -134,8 +134,8 @@
     (function () {
         const TARGET_RATIO = 16 / 9;
         const RATIO_TOLERANCE = 0.015;
-        const OUTPUT_WIDTH = 600;
-        const OUTPUT_HEIGHT = 338;
+        const OUTPUT_WIDTH = 900;
+        const OUTPUT_HEIGHT = 506;
 
         let cropper = null;
         let pendingInput = null;

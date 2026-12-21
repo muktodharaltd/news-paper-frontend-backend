@@ -65,6 +65,11 @@ class TrackVisitorStats
 
         $pathForCheck = $request->path();
 
+        // SEO ফাইল (Google বটের আসা-যাওয়া) ভিজিটর গণনায় ধরা হয় না
+        if (preg_match('#^(sitemap(-[a-z0-9-]+)?\.xml|news-sitemap\.xml|feed)$#', $pathForCheck)) {
+            return false;
+        }
+
         return ! in_array($pathForCheck, ['favicon.ico', 'robots.txt', 'sitemap.xml'], true);
     }
 

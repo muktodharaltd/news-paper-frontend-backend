@@ -11,6 +11,7 @@ class SiteMeta extends Model
     protected $fillable = [
         'site_name',
         'site_name_bn',
+        'site_url',
         'site_title',
         'site_keywords',
         'site_email',

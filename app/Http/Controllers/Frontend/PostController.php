@@ -88,7 +88,8 @@ class PostController extends Controller
         }
 
         if ($post) {
-            $post->increment('views');
+            // views বাড়ালে updated_at বদলানো চলবে না — নইলে প্রতি ভিজিটে dateModified/sitemap lastmod নতুন দেখাত
+            Post::query()->whereKey($post->id)->toBase()->increment('views');
             $categoryIds = $post->categories->pluck('id');
             $related = Post::with('categories.parent')
                 ->where('id', '!=', $post->id)

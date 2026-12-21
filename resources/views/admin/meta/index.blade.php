@@ -42,6 +42,13 @@
                             <label class="block text-sm font-normal text-slate-900 mb-2 ml-0.5">সাইট নাম (বাংলা)</label>
                             <input type="text" name="site_name_bn" value="{{ old('site_name_bn', $meta->site_name_bn ?? '') }}" placeholder="যেমন: নিউজ টুয়েন্টি ফোর বিডি" class="w-full px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-1 focus:ring-indigo-500 transition-all outline-none font-normal text-slate-900 text-sm">
                         </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-normal text-slate-900 mb-2 ml-0.5">সাইটের ডোমেইন (SEO)</label>
+                            <input type="text" name="site_url" id="site_url_input" value="{{ old('site_url', $meta->site_url ?? '') }}" placeholder="https://example.com" autocomplete="off" inputmode="url" class="w-full px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-1 focus:ring-indigo-500 transition-all outline-none font-normal text-slate-900 text-sm">
+                            @error('site_url') <p class="mt-1 text-xs text-rose-500">{{ $message }}</p> @enderror
+                            <p class="mt-1.5 ml-0.5 text-xs text-slate-500 dark:text-slate-400">Google এর জন্য sitemap, RSS, canonical আর structured data তে এই ডোমেইন ব্যবহার হবে। ফাঁকা রাখলে যে ডোমেইন দিয়ে সাইট খোলা হয় সেটাই ব্যবহার হবে। ভুল ডোমেইন দিলে Google ভুল লিংক দেখবে, তাই সেভের আগে নিচের লিংকগুলো দেখে নিন।</p>
+                            <div id="site_url_preview" class="mt-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 space-y-0.5 break-all"></div>
+                        </div>
                         <div>
                             <label class="block text-sm font-normal text-slate-900 mb-2 ml-0.5">Website Title</label>
                             <input type="text" name="site_title" value="{{ old('site_title', $meta->site_title ?? '') }}" placeholder="SEO Title" class="w-full px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-1 focus:ring-indigo-500 transition-all outline-none font-normal text-slate-900 text-sm">
@@ -306,6 +313,46 @@
 @endsection
 
 @push('scripts')
+<script>
+    (function () {
+        const input = document.getElementById('site_url_input');
+        const box = document.getElementById('site_url_preview');
+        if (!input || !box) return;
+        const fallback = @json(rtrim(front_home_url(), '/'));
+        const paths = ['/sitemap.xml', '/news-sitemap.xml', '/feed', '/robots.txt'];
+
+        function normalize(v) {
+            v = (v || '').trim().replace(/\/+$/, '');
+            if (!v) return fallback;
+            if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+            try {
+                const u = new URL(v);
+                return u.origin;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function render() {
+            const base = normalize(input.value);
+            box.textContent = '';
+            if (!base) {
+                box.textContent = '⚠ ডোমেইন সঠিক নয়';
+                box.classList.add('text-rose-600');
+                return;
+            }
+            box.classList.remove('text-rose-600');
+            paths.forEach(function (p) {
+                const row = document.createElement('div');
+                row.textContent = base + p;
+                box.appendChild(row);
+            });
+        }
+
+        input.addEventListener('input', render);
+        render();
+    })();
+</script>
 <script>
     function initCKEditor() {
         adminLoadCkeditor(function () {
