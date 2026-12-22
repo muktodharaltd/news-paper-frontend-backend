@@ -11,7 +11,7 @@
     <div class="flex flex-col justify-start gap-2 pt-1 flex-1">
         <a href="{{ $item->url }}">
             <h3 class="text-xl md:text-xl font-bold serif text-title leading-snug hover:text-primary transition-colors">
-                {{ $item->title }}
+                @if(filled($item->subtitle ?? null))<span class="post-subtitle">{{ $item->subtitle }}</span>@endif{{ $item->title }}
             </h3>
         </a>
         @if($item->snippet)

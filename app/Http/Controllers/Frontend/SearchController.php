@@ -175,6 +175,7 @@ class SearchController extends Controller
                 'type'       => 'post',
                 'url'        => news_url($post),
                 'title'      => $post->title,
+                'subtitle'   => $post->subtitle,
                 'image'      => $post->image ? storage_image_url($post->image) : 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=600',
                 'snippet'    => $subTitle ?: html_entity_decode(Str::limit(strip_tags((string) $post->description ?? ''), 160)),
                 'created_at' => $post->created_at,
