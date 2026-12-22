@@ -8,7 +8,6 @@ Alpine.start();
 
 import './adsense-lazy';
 import './post-slider';
-import './popup-ad';
 
 /** Cache থাকলে img আগেই loaded — placeholder তখনও সরিয়ে দিন */
 function resolveImgPlaceholders() {

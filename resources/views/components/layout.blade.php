@@ -381,6 +381,21 @@
         }
     </style>
 
+    @php
+    $popupAdsData = popup_ads_payload(request());
+    $__popupFirst = $popupAdsData['ads'][0] ?? null;
+    @endphp
+    @if($popupAdsData)
+    {{-- পপআপ অ্যাডের প্রথম ছবি পেজ লোডের সাথে সাথেই নামতে শুরু করে, তাই দেরি হয় না --}}
+    @if(! empty($__popupFirst['imgMobile']))
+    <link rel="preload" as="image" href="{{ $__popupFirst['imgMobile'] }}" media="(max-width: 767px)" fetchpriority="high">
+    <link rel="preload" as="image" href="{{ $__popupFirst['img'] }}" media="(min-width: 768px)" fetchpriority="high">
+    @else
+    <link rel="preload" as="image" href="{{ $__popupFirst['img'] }}" fetchpriority="high">
+    @endif
+    {{-- ছোট আলাদা স্ক্রিপ্ট — বড় app.js এর আগে চলে --}}
+    @vite('resources/js/popup-ad.js')
+    @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @php
     $__siteIconPlaceholder = site_icon_placeholder_css($siteMeta ?? null);
@@ -556,7 +571,6 @@
             document.documentElement.lang = 'bn';
         }
     </script>
-    @php($popupAdsData = popup_ads_payload(request()))
     @if($popupAdsData)
     <script type="application/json" id="popup-ads-data">{!! json_encode($popupAdsData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     @endif

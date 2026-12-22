@@ -255,7 +255,11 @@
     }
 
     function start() {
-        setTimeout(function () { show(state.next); }, cfg.delay || 0);
+        if (cfg.delay > 0) {
+            setTimeout(function () { show(state.next); }, cfg.delay);
+        } else {
+            show(state.next);
+        }
     }
 
     // পুরো পেজ লোডের জন্য অপেক্ষা না করে HTML প্রস্তুত হলেই গোনা শুরু (ছবি নিজে থেকেই আগে লোড হয়)
