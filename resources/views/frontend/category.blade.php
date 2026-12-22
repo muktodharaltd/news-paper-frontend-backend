@@ -103,7 +103,7 @@
                                     <a
                                         href="{{ route('news.show', [$post->slug]) }}">
                                         <h3 class="{{ $isLatestListing ? 'text-lg md:text-xl' : 'text-xl md:text-xl' }} font-bold serif text-title leading-snug hover:text-primary transition-colors">
-                                            {{ $post->title }}
+                                            @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                         </h3>
                                     </a>
                                     @if($post->description)
