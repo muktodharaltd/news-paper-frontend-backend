@@ -73,6 +73,7 @@
                         <article class="flex flex-col-reverse md:flex-row gap-3 pb-3 last:border-0 text-left border-b border-gray-100">
                             <div class="flex flex-col justify-start gap-3 flex-1">
                                 <a href="{{ news_url($featured) }}">
+                                    @if(filled($featured->subtitle))<span class="post-subtitle">{{ $featured->subtitle }}</span>@endif
                                     <h3 class="text-2xl md:text-3xl font-bold serif text-title leading-snug hover:text-primary transition-colors">
                                         <span class="text-primary">{{ $categoryName }} /</span> {{ $featured->title }}
                                     </h3>
@@ -115,6 +116,7 @@
                                 </a>
                                 <div class="flex flex-col gap-1 flex-1">
                                     <a href="{{ news_url($post) }}">
+                                        @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif
                                         <h4 class="text-base md:text-xl font-bold serif text-title leading-snug hover:text-primary transition-colors line-clamp-1">{{ $post->title }}</h4>
                                     </a>
                                     <p class="hidden md:block text-sm md:text-base font-medium text-desc leading-relaxed line-clamp-1">{{ html_entity_decode(\Illuminate\Support\Str::limit(strip_tags($post->description), 100)) }}</p>

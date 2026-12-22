@@ -7,6 +7,7 @@
     </a>
     <div class="flex flex-col justify-start gap-1 md:gap-2 pt-0 md:pt-1 md:px-0 flex-1">
         <a href="{{ news_url($post) }}">
+            @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif
             <h3 class="text-lg md:text-xl font-bold serif text-title leading-snug hover:text-primary transition-colors line-clamp-1">{{ $post->title }}</h3>
         </a>
         <p class="hidden md:block text-sm md:text-base font-normal text-desc leading-relaxed line-clamp-1">{{ html_entity_decode(\Illuminate\Support\Str::limit(strip_tags($post->description), 100)) }}</p>
