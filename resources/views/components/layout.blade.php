@@ -338,6 +338,7 @@
             width: 100% !important;
             aspect-ratio: var(--ad-aspect-ratio, 13 / 1) !important;
             max-height: var(--ad-mobile-max-height, var(--ad-max-height, 100px)) !important;
+            min-height: 50px !important;
             visibility: hidden !important;
         }
         @media (max-width: 767px) {

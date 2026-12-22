@@ -19,6 +19,13 @@
         const raw = styles.getPropertyValue(key).trim();
         const parsed = parseInt(raw, 10);
 
+        // "100%" = frame-এর পুরো width। parseInt("100%") → 100px ধরলে mobile-এ সব ad 100px-এ চেপে যায়।
+        if (raw.endsWith('%')) {
+            const pct = Number.isFinite(parsed) && parsed > 0 ? parsed : 100;
+
+            return Math.max(1, Math.round((frameWidth(frame) * pct) / 100));
+        }
+
         if (Number.isFinite(parsed) && parsed > 0) {
             return parsed;
         }
@@ -93,7 +100,10 @@
         const width = capW;
 
         if (isFixedStripFrame(frame)) {
-            const height = mobile ? boxHeightFromAspect(frame, width, capH) : capH;
+            // mobile-এ 1300/90 ratio ≈ 25px — Google এত ছোট slot fill করে না; কমপক্ষে 50px (320×50 banner)
+            const height = mobile
+                ? Math.max(Math.min(50, capH), boxHeightFromAspect(frame, width, capH))
+                : capH;
 
             return { width, height, layout };
         }
