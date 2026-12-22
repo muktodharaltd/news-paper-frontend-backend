@@ -101,8 +101,16 @@
             im.decoding = 'async';
             pics[i] = { im: im, ok: false, failed: false, waiters: [] };
             im.onload = function () {
-                pics[i].ok = true;
-                pics[i].waiters.splice(0).forEach(function (fn) { fn(true); });
+                // ছবি ডিকোডও হয়ে থাকুক, যাতে পর্দায় আসার মুহূর্তে কোনো দেরি না হয়
+                var done = function () {
+                    pics[i].ok = true;
+                    pics[i].waiters.splice(0).forEach(function (fn) { fn(true); });
+                };
+                if (typeof im.decode === 'function') {
+                    im.decode().then(done, done);
+                } else {
+                    done();
+                }
             };
             im.onerror = function () {
                 pics[i].failed = true;
@@ -300,13 +308,42 @@
         });
     }
 
+    /**
+     * প্রথম অ্যাড দেখানোর আগে সবগুলোর ছবি তৈরি হওয়া পর্যন্ত অপেক্ষা (সর্বোচ্চ WAIT_ALL_MS),
+     * যাতে ✕ চাপার সাথে সাথে পরেরটা বসে — মাঝে কোনো অপেক্ষা না থাকে।
+     */
+    var WAIT_ALL_MS = 3000;
+
+    function launch() {
+        var first = state.next;
+        var remaining = ads.length - first;
+        var started = false;
+        var go = function () {
+            if (started) {
+                return;
+            }
+            started = true;
+            clearTimeout(cap);
+            render(first);
+        };
+        var cap = setTimeout(go, WAIT_ALL_MS);
+        for (var k = first; k < ads.length; k++) {
+            whenReady(k, function () {
+                remaining--;
+                if (remaining <= 0) {
+                    go();
+                }
+            });
+        }
+    }
+
     function start() {
-        // বাকি অ্যাডের ছবিও এখনই নামতে শুরু করুক — ✕ চাপার আগেই তৈরি থাকবে
+        // সব অ্যাডের ছবি এখনই নামতে শুরু করুক
         preloadAll(state.next);
         if (cfg.delay > 0) {
-            setTimeout(function () { render(state.next); }, cfg.delay);
+            setTimeout(launch, cfg.delay);
         } else {
-            render(state.next);
+            launch();
         }
     }
 
