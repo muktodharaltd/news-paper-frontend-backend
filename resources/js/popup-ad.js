@@ -75,7 +75,6 @@
     var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
     var prevFocus = null;
     var prevOverflow = '';
-    var overlay = null;
     var current = -1;
 
     function countView(ad) {
@@ -89,17 +88,47 @@
         } catch (e) { /* ignore */ }
     }
 
-    function preload(ad) {
-        if (!ad) {
-            return;
+    // সব অ্যাডের ছবি আগেই নামিয়ে রাখা হয়, যাতে ✕ চাপলেই পরেরটা বসে যায়
+    var pics = [];
+
+    function pickSrc(ad) {
+        return ad.imgMobile && window.matchMedia('(max-width: 767px)').matches ? ad.imgMobile : ad.img;
+    }
+
+    function pic(i) {
+        if (!pics[i]) {
+            var im = new Image();
+            im.decoding = 'async';
+            pics[i] = { im: im, ok: false, failed: false, waiters: [] };
+            im.onload = function () {
+                pics[i].ok = true;
+                pics[i].waiters.splice(0).forEach(function (fn) { fn(true); });
+            };
+            im.onerror = function () {
+                pics[i].failed = true;
+                pics[i].waiters.splice(0).forEach(function (fn) { fn(false); });
+            };
+            im.src = pickSrc(ads[i]);
         }
-        [ad.img, ad.imgMobile].forEach(function (src) {
-            if (src) {
-                var im = new Image();
-                im.decoding = 'async';
-                im.src = src;
-            }
-        });
+        return pics[i];
+    }
+
+    /** ছবি তৈরি থাকলে সাথে সাথে (একই মুহূর্তে) cb চলে; নইলে লোড হলে। */
+    function whenReady(i, cb) {
+        var p = pic(i);
+        if (p.ok) {
+            cb(true);
+        } else if (p.failed) {
+            cb(false);
+        } else {
+            p.waiters.push(cb);
+        }
+    }
+
+    function preloadAll(from) {
+        for (var k = from; k < ads.length; k++) {
+            pic(k);
+        }
     }
 
     function finishAll() {
@@ -108,33 +137,50 @@
         saveState();
     }
 
-    function closeOverlay() {
-        if (!overlay) {
-            return;
-        }
+    var stage = null;    // পুরো স্ক্রিনের কালো পর্দা (সব অ্যাডে একই থাকে)
+    var box = null;      // এখন যে অ্যাড দেখা যাচ্ছে
+    var timer = null;
+
+    function closeStage() {
+        clearTimeout(timer);
         document.removeEventListener('keydown', onKey, true);
-        overlay.remove();
-        overlay = null;
-        document.documentElement.style.overflow = prevOverflow;
-        if (prevFocus && typeof prevFocus.focus === 'function') {
-            try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+        if (stage) {
+            stage.remove();
+            stage = null;
+            box = null;
+            document.documentElement.style.overflow = prevOverflow;
+            if (prevFocus && typeof prevFocus.focus === 'function') {
+                try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+            }
         }
     }
 
     function dismiss() {
-        closeOverlay();
+        if (!stage) {
+            return;
+        }
         var nextIndex = current + 1;
         state.next = nextIndex;
         if (nextIndex >= ads.length) {
             finishAll();
+            closeStage();
             return;
         }
         saveState();
-        setTimeout(function () { show(nextIndex); }, cfg.gap || 0);
+        if (box) {
+            box.remove();
+            box = null;
+        }
+        // কালো পর্দা থেকে যায় — শুধু ভেতরের অ্যাড বদলায়, মাঝে কোনো ফাঁক দেখা যায় না
+        if (cfg.gap > 0) {
+            timer = setTimeout(function () { render(nextIndex); }, cfg.gap);
+        } else {
+            render(nextIndex);
+        }
     }
 
     function onKey(e) {
-        if (!overlay) {
+        if (!stage) {
             return;
         }
         if (e.key === 'Escape') {
@@ -145,7 +191,7 @@
         }
         if (e.key === 'Tab') {
             // ফোকাস পপআপের ভেতরেই ঘুরবে
-            var f = overlay.querySelectorAll('a[href], button');
+            var f = stage.querySelectorAll('a[href], button');
             if (!f.length) {
                 return;
             }
@@ -161,19 +207,9 @@
         }
     }
 
-    function build(ad) {
-        var root = document.createElement('div');
-        root.className = 'popup-ad';
-        root.setAttribute('role', 'dialog');
-        root.setAttribute('aria-modal', 'true');
-        root.setAttribute('aria-label', 'বিজ্ঞাপন');
-
-        var backdrop = document.createElement('div');
-        backdrop.className = 'popup-ad__backdrop';
-        backdrop.addEventListener('click', dismiss);
-
-        var box = document.createElement('div');
-        box.className = 'popup-ad__box';
+    function buildBox(ad) {
+        var b = document.createElement('div');
+        b.className = 'popup-ad__box';
 
         var close = document.createElement('button');
         close.type = 'button';
@@ -197,7 +233,7 @@
             // ইউজার অ্যাডে ক্লিক করেছে — বাকি অ্যাড আর জোর করে দেখানো হবে না
             holder.addEventListener('click', function () {
                 finishAll();
-                closeOverlay();
+                closeStage();
             });
         } else {
             holder = document.createElement('div');
@@ -205,60 +241,72 @@
         holder.className = 'popup-ad__link';
         holder.appendChild(img);
 
-        box.appendChild(close);
-        box.appendChild(holder);
-        root.appendChild(backdrop);
-        root.appendChild(box);
+        b.appendChild(close);
+        b.appendChild(holder);
 
-        return { root: root, close: close };
+        return { box: b, close: close };
     }
 
-    function pickSrc(ad) {
-        return ad.imgMobile && window.matchMedia('(max-width: 767px)').matches ? ad.imgMobile : ad.img;
+    function openStage() {
+        stage = document.createElement('div');
+        stage.className = 'popup-ad';
+        stage.setAttribute('role', 'dialog');
+        stage.setAttribute('aria-modal', 'true');
+        stage.setAttribute('aria-label', 'বিজ্ঞাপন');
+
+        var backdrop = document.createElement('div');
+        backdrop.className = 'popup-ad__backdrop';
+        backdrop.addEventListener('click', dismiss);
+        stage.appendChild(backdrop);
+
+        prevFocus = document.activeElement;
+        prevOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = 'hidden';
+        document.body.appendChild(stage);
+        requestAnimationFrame(function () { stage && stage.classList.add('is-open'); });
+        document.addEventListener('keydown', onKey, true);
     }
 
-    function skipBroken(i) {
-        state.next = i + 1;
-        if (state.next >= ads.length) {
-            finishAll();
-        } else {
-            saveState();
-            show(i + 1);
-        }
-    }
-
-    function show(i) {
+    /** i নম্বর অ্যাড কালো পর্দার ভেতরে বসায় (পর্দা না থাকলে প্রথমবার খোলে)। */
+    function render(i) {
         if (i >= ads.length) {
             finishAll();
+            closeStage();
             return;
         }
-        var ad = ads[i];
-        current = i;
-
-        // ছবি আগে লোড হবে, তারপরেই পপআপ দেখানো হবে (ফাঁকা বাক্স নয়); ছবি না এলে পরের অ্যাডে যাবে
-        var probe = new Image();
-        probe.onerror = function () { skipBroken(i); };
-        probe.onload = function () {
-            var parts = build(ad);
-            overlay = parts.root;
-            prevFocus = document.activeElement;
-            prevOverflow = document.documentElement.style.overflow;
-            document.documentElement.style.overflow = 'hidden';
-            document.body.appendChild(overlay);
-            requestAnimationFrame(function () { overlay && overlay.classList.add('is-open'); });
-            document.addEventListener('keydown', onKey, true);
+        whenReady(i, function (ok) {
+            if (!ok) {
+                // ছবি আসেনি — এটা বাদ দিয়ে পরেরটায়
+                state.next = i + 1;
+                if (state.next >= ads.length) {
+                    finishAll();
+                    closeStage();
+                } else {
+                    saveState();
+                    render(i + 1);
+                }
+                return;
+            }
+            if (!stage) {
+                openStage();
+            }
+            current = i;
+            var parts = buildBox(ads[i]);
+            box = parts.box;
+            stage.appendChild(box);
             try { parts.close.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
-            countView(ad);
-            preload(ads[i + 1]);
-        };
-        probe.src = pickSrc(ad);
+            countView(ads[i]);
+            preloadAll(i + 1);
+        });
     }
 
     function start() {
+        // বাকি অ্যাডের ছবিও এখনই নামতে শুরু করুক — ✕ চাপার আগেই তৈরি থাকবে
+        preloadAll(state.next);
         if (cfg.delay > 0) {
-            setTimeout(function () { show(state.next); }, cfg.delay);
+            setTimeout(function () { render(state.next); }, cfg.delay);
         } else {
-            show(state.next);
+            render(state.next);
         }
     }
 
