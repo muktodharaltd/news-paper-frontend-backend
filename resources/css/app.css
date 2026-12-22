@@ -1197,3 +1197,16 @@ a.popup-ad__link { cursor: pointer; }
     .popup-ad, .popup-ad__box { transition: none; }
 }
 @media print { .popup-ad { display: none !important; } }
+
+/* হোম/ক্যাটাগরি কার্ডে শিরোনামের উপরের সাব-হেডলাইন */
+.post-subtitle {
+    display: block;
+    font-family: inherit;
+    font-size: 0.68em;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0;
+    color: var(--color-primary);
+    margin-bottom: 0.2em;
+    text-align: inherit;
+}

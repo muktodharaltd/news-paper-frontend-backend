@@ -29,7 +29,7 @@
                             @endif
                         </div>
                         <h4 class="{{ $index === 0 ? 'text-2xl lg:text-[1.5rem]' : 'text-xl' }} font-semibold serif leading-snug group-hover:text-primary transition-colors max-lg:mt-1 text-left text-title">
-                            {{ $post->title }}
+                            @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                         </h4>
                         @php
                         $excerpt = \Illuminate\Support\Str::limit(html_entity_decode(strip_tags($post->description)), 200);
@@ -64,7 +64,7 @@
                         </div>
                         <div class="text-center">
                             <h2 class="text-[1.625rem] md:text-[1.75rem] font-bold md:font-medium serif leading-tight text-center text-title group-hover:text-primary transition-colors">
-                                {{ $lead->title }}
+                                @if(filled($lead->subtitle))<span class="post-subtitle">{{ $lead->subtitle }}</span>@endif{{ $lead->title }}
                             </h2>
                             @php
                             $leadExcerpt = \Illuminate\Support\Str::limit(html_entity_decode(strip_tags($lead->description)), 100);
@@ -93,7 +93,7 @@
                                 @endif
                             </div>
                             <h3 class="text-lg md:text-xl font-bold serif leading-snug text-title group-hover:text-primary transition-colors text-left">
-                                {{ $post->title }}
+                                @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                             </h3>
                         </a>
                         @endforeach
@@ -113,7 +113,7 @@
                             @endif
                         </div>
                         <h3 class="text-lg md:text-xl font-bold serif leading-snug text-title group-hover:text-primary transition-colors text-left mb-2">
-                            {{ $post->title }}
+                            @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                         </h3>
                         @php
                         $thirdExcerpt = \Illuminate\Support\Str::limit(html_entity_decode(strip_tags($post->description)), 130);
@@ -151,7 +151,7 @@
                                         @endif
                                     </div>
                                     <h4 class="text-lg font-bold text-title leading-snug group-hover:text-primary transition-colors text-left">
-                                        {{ $post->title }}
+                                        @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                     </h4>
                                 </a>
                                 @if(reporter_display_label($post->reporter))
@@ -217,7 +217,7 @@
                                 @endif
                             </div>
                             <h3 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title mb-2">
-                                {{ $post->title }}
+                                @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                             </h3>
                             @php
                             $politicsExcerpt = \Illuminate\Support\Str::limit(strip_tags($post->description ?? ''), 100);
@@ -395,7 +395,7 @@
                                 @endif
                             </div>
                             <h3 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title mb-1.5">
-                                {{ $mainNational->title }}
+                                @if(filled($mainNational->subtitle))<span class="post-subtitle">{{ $mainNational->subtitle }}</span>@endif{{ $mainNational->title }}
                             </h3>
                             @php
                             $mainNationalExcerpt = \Illuminate\Support\Str::limit(
@@ -439,7 +439,7 @@
                                 @endif
                             </div>
                             <h3 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                {{ $post->title }}
+                                @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                             </h3>
                         </a>
                         @endforeach
@@ -464,7 +464,7 @@
                                 <span class="text-3xl font-bold text-gray-400 serif shrink-0 leading-none">{{ $bnNum[$index] ?? ($index + 1) }}.</span>
                                 <div class="flex-1 min-w-0">
                                     <h4 class="text-base font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title mt-0.5">
-                                        {{ $post->title }}
+                                        @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                     </h4>
                                 </div>
                                 <div class="img-placeholder w-20 h-14 overflow-hidden shrink-0 shadow-sm">
@@ -483,7 +483,7 @@
                                 <span class="text-3xl font-bold text-gray-400 serif shrink-0 leading-none">{{ $bnNum[$index] ?? ($index + 1) }}.</span>
                                 <div class="flex-1 min-w-0">
                                     <h4 class="text-base font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                        {{ $post->title }}
+                                        @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                     </h4>
                                 </div>
                                 <div class="img-placeholder w-20 h-14 overflow-hidden shrink-0 shadow-sm">
@@ -542,7 +542,7 @@
                                 @endif
                             </div>
                             <h3 class="text-lg xl:text-xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title mt-2 mb-1.5">
-                                {{ $post->title }}
+                                @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                             </h3>
                             @if($excerpt)
                             <p class="text-sm md:text-base font-normal text-desc leading-relaxed text-left line-clamp-1">
@@ -611,7 +611,7 @@
                                     @endif
                                 </div>
                                 <h3 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title mb-1">
-                                    {{ $sportsMain->title }}
+                                    @if(filled($sportsMain->subtitle))<span class="post-subtitle">{{ $sportsMain->subtitle }}</span>@endif{{ $sportsMain->title }}
                                 </h3>
                                 @if($mainExcerpt)
                                 <p class="text-sm md:text-base font-normal text-desc leading-relaxed text-left line-clamp-1">
@@ -636,7 +636,7 @@
                                         @endif
                                     </div>
                                     <h4 class="text-lg font-normal serif leading-tight group-hover:text-primary transition-colors text-left text-title mt-0.5">
-                                        {{ $sportsSecondary->title }}
+                                        @if(filled($sportsSecondary->subtitle))<span class="post-subtitle">{{ $sportsSecondary->subtitle }}</span>@endif{{ $sportsSecondary->title }}
                                     </h4>
                                 </div>
                                 @if($secondaryExcerpt)
@@ -666,7 +666,7 @@
                                         @endif
                                     </div>
                                     <h4 class="text-lg font-bold serif leading-tight group-hover:text-primary transition-colors text-left text-title mt-0.5">
-                                        {{ $post->title }}
+                                        @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                     </h4>
                                 </div>
                                 @if($excerpt)
@@ -693,7 +693,7 @@
                                         @endif
                                     </div>
                                     <h4 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                        {{ $post->title }}
+                                        @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                     </h4>
                                 </div>
                             </a>
@@ -760,7 +760,7 @@
                                         @endif
                                     </div>
                                     <h3 class="text-3xl font-bold serif leading-tight group-hover:text-primary transition-colors text-left text-title mb-4">
-                                        {{ $countryMain->title }}
+                                        @if(filled($countryMain->subtitle))<span class="post-subtitle">{{ $countryMain->subtitle }}</span>@endif{{ $countryMain->title }}
                                     </h3>
                                     @if($mainExcerpt)
                                     <p class="text-sm md:text-base font-normal text-desc leading-relaxed text-left line-clamp-1">
@@ -783,7 +783,7 @@
                                             @endif
                                         </div>
                                         <h4 class="text-xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                            {{ $countryMid1->title }}
+                                            @if(filled($countryMid1->subtitle))<span class="post-subtitle">{{ $countryMid1->subtitle }}</span>@endif{{ $countryMid1->title }}
                                         </h4>
                                     </div>
                                 </a>
@@ -799,7 +799,7 @@
                                             @endif
                                         </div>
                                         <h4 class="text-xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                            {{ $countryMid2->title }}
+                                            @if(filled($countryMid2->subtitle))<span class="post-subtitle">{{ $countryMid2->subtitle }}</span>@endif{{ $countryMid2->title }}
                                         </h4>
                                     </div>
                                 </a>
@@ -820,7 +820,7 @@
                                             @endif
                                         </div>
                                         <h4 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                            {{ $countryBot1->title }}
+                                            @if(filled($countryBot1->subtitle))<span class="post-subtitle">{{ $countryBot1->subtitle }}</span>@endif{{ $countryBot1->title }}
                                         </h4>
                                     </div>
                                 </a>
@@ -837,7 +837,7 @@
                                             @endif
                                         </div>
                                         <h4 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                            {{ $countryBot2->title }}
+                                            @if(filled($countryBot2->subtitle))<span class="post-subtitle">{{ $countryBot2->subtitle }}</span>@endif{{ $countryBot2->title }}
                                         </h4>
                                     </div>
                                 </a>
@@ -854,7 +854,7 @@
                                             @endif
                                         </div>
                                         <h4 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                            {{ $countryBot3->title }}
+                                            @if(filled($countryBot3->subtitle))<span class="post-subtitle">{{ $countryBot3->subtitle }}</span>@endif{{ $countryBot3->title }}
                                         </h4>
                                     </div>
                                 </a>
@@ -1099,7 +1099,7 @@
                                 @endif
                             </div>
                             <h3 class="text-2xl font-bold serif leading-tight group-hover:text-primary transition-colors text-left text-title mb-2">
-                                {{ $worldMain->title }}
+                                @if(filled($worldMain->subtitle))<span class="post-subtitle">{{ $worldMain->subtitle }}</span>@endif{{ $worldMain->title }}
                             </h3>
                             @if($mainExcerpt)
                             <p class="text-sm md:text-base font-normal text-desc leading-relaxed text-left line-clamp-1">
@@ -1125,7 +1125,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-lg font-bold serif leading-snug lg:leading-snug group-hover:text-primary transition-colors text-left text-title mt-0.5 lg:mt-0">
-                                    {{ $worldMid1->title }}
+                                    @if(filled($worldMid1->subtitle))<span class="post-subtitle">{{ $worldMid1->subtitle }}</span>@endif{{ $worldMid1->title }}
                                 </h4>
                             </div>
                             @if($excerpt)
@@ -1148,7 +1148,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-lg font-bold serif leading-snug lg:leading-snug group-hover:text-primary transition-colors text-left text-title mt-0.5 lg:mt-0">
-                                    {{ $worldMid2->title }}
+                                    @if(filled($worldMid2->subtitle))<span class="post-subtitle">{{ $worldMid2->subtitle }}</span>@endif{{ $worldMid2->title }}
                                 </h4>
                             </div>
                             @if($excerpt)
@@ -1173,7 +1173,7 @@
                                         @endif
                                     </div>
                                     <h4 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                        {{ $post->title }}
+                                        @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                     </h4>
                                 </div>
                             </a>
@@ -1237,7 +1237,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                    {{ $post->title }}
+                                    @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                 </h4>
                             </a>
                         </div>
@@ -1258,7 +1258,7 @@
                                 @endif
                             </div>
                             <h3 class="text-2xl font-bold serif leading-tight group-hover:text-primary transition-colors text-left text-title mb-2">
-                                {{ $entMid->title }}
+                                @if(filled($entMid->subtitle))<span class="post-subtitle">{{ $entMid->subtitle }}</span>@endif{{ $entMid->title }}
                             </h3>
                             @if($excerpt)
                             <p class="text-sm md:text-base font-normal text-desc leading-relaxed text-left line-clamp-1">
@@ -1281,7 +1281,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-lg font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                    {{ $post->title }}
+                                    @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                 </h4>
                             </a>
                         </div>
@@ -1350,7 +1350,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                    {{ $lifeMain->title }}
+                                    @if(filled($lifeMain->subtitle))<span class="post-subtitle">{{ $lifeMain->subtitle }}</span>@endif{{ $lifeMain->title }}
                                 </h4>
                             </div>
                         </a>
@@ -1367,7 +1367,7 @@
                                     @endif
                                 </div>
                                 <h5 class="text-xl font-normal serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                    {{ $post->title }}
+                                    @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                 </h5>
                             </a>
                             @endif
@@ -1393,7 +1393,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                    {{ $techMain->title }}
+                                    @if(filled($techMain->subtitle))<span class="post-subtitle">{{ $techMain->subtitle }}</span>@endif{{ $techMain->title }}
                                 </h4>
                             </div>
                         </a>
@@ -1410,7 +1410,7 @@
                                     @endif
                                 </div>
                                 <h5 class="text-xl font-medium serif leading-snug text-left text-title">
-                                    {{ $post->title }}
+                                    @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                 </h5>
                             </a>
                             @endif
@@ -1436,7 +1436,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                    {{ $diffMain->title }}
+                                    @if(filled($diffMain->subtitle))<span class="post-subtitle">{{ $diffMain->subtitle }}</span>@endif{{ $diffMain->title }}
                                 </h4>
                             </div>
                         </a>
@@ -1453,7 +1453,7 @@
                                     @endif
                                 </div>
                                 <h5 class="text-xl font-medium serif leading-snug text-left text-title">
-                                    {{ $post->title }}
+                                    @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                 </h5>
                             </a>
                             @endif
@@ -1550,7 +1550,7 @@
                                         <img src="{{ storage_image_url($genMain->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                         @endif
                                     </div>
-                                    <h4 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors">{{ $genMain->title }}</h4>
+                                    <h4 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors">@if(filled($genMain->subtitle))<span class="post-subtitle">{{ $genMain->subtitle }}</span>@endif{{ $genMain->title }}</h4>
                                 </div>
                             </a>
                             @endif
@@ -1565,7 +1565,7 @@
                                     <img src="{{ storage_image_url($post->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                     @endif
                                 </div>
-                                <h5 class="text-xl font-medium serif leading-snug text-title">{{ $post->title }}</h5>
+                                <h5 class="text-xl font-medium serif leading-snug text-title">@if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}</h5>
                             </a>
                             @endif
                             @endforeach
@@ -1581,7 +1581,7 @@
                                     <img src="{{ storage_image_url($post->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                     @endif
                                 </div>
-                                <h5 class="text-xl font-medium serif leading-snug text-title">{{ $post->title }}</h5>
+                                <h5 class="text-xl font-medium serif leading-snug text-title">@if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}</h5>
                             </a>
                             @endif
                             @endforeach
@@ -1604,7 +1604,7 @@
                                         <img src="{{ storage_image_url($campusMain->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                         @endif
                                     </div>
-                                    <h4 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors">{{ $campusMain->title }}</h4>
+                                    <h4 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors">@if(filled($campusMain->subtitle))<span class="post-subtitle">{{ $campusMain->subtitle }}</span>@endif{{ $campusMain->title }}</h4>
                                 </div>
                             </a>
                             @endif
@@ -1619,7 +1619,7 @@
                                     <img src="{{ storage_image_url($post->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                     @endif
                                 </div>
-                                <h5 class="text-xl font-medium serif leading-snug text-title">{{ $post->title }}</h5>
+                                <h5 class="text-xl font-medium serif leading-snug text-title">@if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}</h5>
                             </a>
                             @endif
                             @endforeach
@@ -1635,7 +1635,7 @@
                                     <img src="{{ storage_image_url($post->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                     @endif
                                 </div>
-                                <h5 class="text-xl font-medium serif leading-snug text-title">{{ $post->title }}</h5>
+                                <h5 class="text-xl font-medium serif leading-snug text-title">@if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}</h5>
                             </a>
                             @endif
                             @endforeach
@@ -1658,7 +1658,7 @@
                                         <img src="{{ storage_image_url($jobMain->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                         @endif
                                     </div>
-                                    <h4 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors">{{ $jobMain->title }}</h4>
+                                    <h4 class="text-2xl font-bold serif leading-snug group-hover:text-primary transition-colors">@if(filled($jobMain->subtitle))<span class="post-subtitle">{{ $jobMain->subtitle }}</span>@endif{{ $jobMain->title }}</h4>
                                 </div>
                             </a>
                             @endif
@@ -1673,7 +1673,7 @@
                                     <img src="{{ storage_image_url($post->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                     @endif
                                 </div>
-                                <h5 class="text-xl font-medium serif leading-snug text-title">{{ $post->title }}</h5>
+                                <h5 class="text-xl font-medium serif leading-snug text-title">@if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}</h5>
                             </a>
                             @endif
                             @endforeach
@@ -1689,7 +1689,7 @@
                                     <img src="{{ storage_image_url($post->image) }}" class="w-full h-full object-cover" onload="this.parentElement.classList.remove('img-placeholder')">
                                     @endif
                                 </div>
-                                <h5 class="text-xl font-medium serif leading-snug text-title">{{ $post->title }}</h5>
+                                <h5 class="text-xl font-medium serif leading-snug text-title">@if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}</h5>
                             </a>
                             @endif
                             @endforeach
@@ -1806,7 +1806,7 @@
                                     @endif
                                 </div>
                                 <h4 class="text-xl font-bold serif leading-snug group-hover:text-primary transition-colors text-left text-title">
-                                    {{ $columnMain->title }}
+                                    @if(filled($columnMain->subtitle))<span class="post-subtitle">{{ $columnMain->subtitle }}</span>@endif{{ $columnMain->title }}
                                 </h4>
                             </div>
                         </a>
@@ -1822,7 +1822,7 @@
                                     @endif
                                 </div>
                                 <h5 class="text-xl {{ $columnIndex === 0 ? 'font-normal' : 'font-medium' }} serif leading-snug text-left text-title">
-                                    {{ $post->title }}
+                                    @if(filled($post->subtitle))<span class="post-subtitle">{{ $post->subtitle }}</span>@endif{{ $post->title }}
                                 </h5>
                             </a>
                             @endif
