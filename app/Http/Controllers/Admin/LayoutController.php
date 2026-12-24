@@ -97,6 +97,30 @@ class LayoutController extends Controller
         return back()->with('success', 'Home layout updated.');
     }
 
+    /**
+     * হোম hero এর ডান কলামের Mini সেকশনে সর্বোচ্চ কতটা খবর দেখাবে (৩–৮)।
+     */
+    public function saveMiniLimit(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'item_limit' => ['required', 'integer', 'min:3', 'max:8'],
+        ], [
+            'item_limit.required' => 'সংখ্যা দিন।',
+            'item_limit.integer'  => 'সংখ্যা ঠিক নয়।',
+            'item_limit.min'      => 'কমপক্ষে ৩টা দিতে হবে।',
+            'item_limit.max'      => 'সর্বোচ্চ ৮টা দেওয়া যাবে।',
+        ]);
+
+        $section = HomeLayoutSection::firstOrCreate(
+            ['key' => 'section-mini'],
+            ['label' => 'section-mini']
+        );
+        $section->item_limit = (int) $data['item_limit'];
+        $section->save();
+
+        return back()->with('success', 'ডান কলামের খবরের সর্বোচ্চ সংখ্যা সেভ হয়েছে।');
+    }
+
     public function saveFrontend(Request $request): RedirectResponse
     {
         $request->validate([

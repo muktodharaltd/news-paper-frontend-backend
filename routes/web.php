@@ -267,6 +267,7 @@ Route::prefix('admin')
                 Route::post('/layout/frontend', [LayoutController::class, 'saveFrontend'])->name('layout.frontend.save');
                 Route::get('/layout/home', [LayoutController::class, 'home'])->name('layout.home');
                 Route::post('/layout/home', [LayoutController::class, 'saveHome'])->name('layout.home.save');
+                Route::post('/layout/home/mini-limit', [LayoutController::class, 'saveMiniLimit'])->name('layout.home.mini-limit');
             });
 
             Route::get('/heartbeat', function () {

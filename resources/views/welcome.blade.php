@@ -130,14 +130,23 @@
 
                 <!-- Right: উপরে অ্যাড → মিনি নিউজ → নিচে hero_right_3 / hero_right_2 -->
                 <div class="md:border-l border-custom px-0 md:pl-3 md:px-0 text-left order-3 lg:order-3 flex flex-col w-full min-w-0">
+                    @php
+                    // তিনটা অ্যাডের কয়টা এখন সত্যিই দেখাচ্ছে (render এর ক্রমেই যাচাই)
+                    $heroRightShowing = [
+                        ad_slot_is_showing('hero_right_1'),
+                        ad_slot_is_showing('hero_right_3'),
+                        ad_slot_is_showing('hero_right_2'),
+                    ];
+                    $miniShowCount = mini_section_visible_count(mini_section_max_items($miniSection), $heroRightShowing);
+                    @endphp
                     <x-ad-slot-display slug="hero_right_1" variant="sidebar" />
 
                     <!-- Opinion / Mini Section (উপরের অ্যাডের ঠিক নিচে) -->
                     @if(optional($miniSection)->category_id)
                     <div class="shrink-0 w-full mt-4">
                         <div class="space-y-4 w-full">
-                            @foreach($mini_posts as $post)
-                            <div class="group cursor-pointer{{ !$loop->first ? ' pt-4 border-t border-custom' : '' }}">
+                            @foreach($mini_posts->take($miniShowCount) as $post)
+                            <div class="group cursor-pointer{{ !$loop->first ? ' pt-4 border-t border-custom' : '' }}{{ $loop->index >= 3 ? ' hidden md:block' : '' }}">
                                 <a
                                     href="{{ news_url($post) }}"
                                     class="flex items-center gap-3 mb-2">

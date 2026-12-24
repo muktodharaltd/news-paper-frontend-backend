@@ -11,6 +11,7 @@ class HomeLayoutSection extends Model
         'label',
         'section_group',
         'category_id',
+        'item_limit',
         'position',
     ];
 

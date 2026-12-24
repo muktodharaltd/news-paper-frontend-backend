@@ -116,7 +116,8 @@ class HomeController extends Controller
         $miniPosts   = collect();
 
         if ($miniSection && $miniSection->category_id) {
-            $miniLimit = $slotConfig['mini_section'] ?? 3;
+            // admin ঠিক করা সর্বোচ্চ (3–8); view ঠিক করে অ্যাড অনুযায়ী কতটা দেখাবে
+            $miniLimit = mini_section_max_items($miniSection);
 
             $miniPosts = Post::with('categories.parent')
                 ->whereHas('categories', function ($q) use ($miniSection) {

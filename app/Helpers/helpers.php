@@ -3572,3 +3572,47 @@ if (! function_exists('popup_ads_payload')) {
         ];
     }
 }
+
+if (! function_exists('mini_section_max_items')) {
+    /**
+     * হোম hero এর ডান কলামের Mini সেকশনে admin এর ঠিক করা সর্বোচ্চ খবর (৩–৮, ডিফল্ট ৩)।
+     */
+    function mini_section_max_items($section = null): int
+    {
+        $n = (int) ($section->item_limit ?? 3);
+
+        return max(3, min(8, $n));
+    }
+}
+
+if (! function_exists('ad_slot_is_showing')) {
+    /**
+     * এই slot এ এখন সত্যিই কিছু দেখানো হচ্ছে কিনা (local অ্যাড অথবা Google)।
+     * ad-slot-display কম্পোনেন্টের সাথে একই নিয়ম।
+     */
+    function ad_slot_is_showing(string $slug, string $context = 'box'): bool
+    {
+        $ad = ad_slot($slug);
+        if (! $ad) {
+            return false;
+        }
+
+        return $ad->displayUsesLocalAd() || ad_show_google($ad, $context);
+    }
+}
+
+if (! function_exists('mini_section_visible_count')) {
+    /**
+     * ডান কলামে কতটা খবর দেখাবে: তিনটা অ্যাডই চালু = ৩টা; যতগুলো বন্ধ ততটা বেশি
+     * (সবগুলো বন্ধ = admin এর সর্বোচ্চ সংখ্যা)।
+     *
+     * @param  array<int, bool>  $adsShowing  প্রতিটা অ্যাড স্লট দেখাচ্ছে কিনা
+     */
+    function mini_section_visible_count(int $max, array $adsShowing): int
+    {
+        $total = max(1, count($adsShowing));
+        $off = count(array_filter($adsShowing, fn ($v) => ! $v));
+
+        return min($max, 3 + (int) round(($max - 3) * $off / $total));
+    }
+}

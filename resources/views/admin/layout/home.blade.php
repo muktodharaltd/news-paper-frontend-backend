@@ -36,7 +36,7 @@
                     </span>
                 </div>
             </div>
-            <div class="lg:col-span-3 flex justify-center items-center">
+            <div class="lg:col-span-3 flex flex-col justify-center items-center gap-2">
                 <div id="section-mini" class="relative h-24 w-full lg:w-3/4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center px-3 text-xs font-semibold text-slate-600 dark:text-slate-300" data-allowed-type="post">
                     <span class="absolute left-3 top-1 text-[10px] text-slate-400">Mini (Post)</span>
                     <span class="section-label">
@@ -51,6 +51,21 @@
                         </svg>
                     </button>
                 </div>
+                @php $miniMax = mini_section_max_items($sections->get('section-mini')); @endphp
+                <form method="POST" action="{{ route('admin.layout.home.mini-limit') }}" class="w-full lg:w-3/4 flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300">
+                    @csrf
+                    <label for="mini-item-limit" class="font-semibold">ডান কলামে সর্বোচ্চ কয়টা খবর (৩–৮)</label>
+                    <div class="flex items-center gap-2">
+                        <select id="mini-item-limit" name="item_limit" class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5">
+                            @foreach(range(3, 8) as $n)
+                                <option value="{{ $n }}" @selected($miniMax === $n)>{{ $n }}টা</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="rounded-lg bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 px-3 py-1.5 font-semibold">সেভ</button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-snug">ডানের তিনটা অ্যাড (উপরে ১টা, নিচে ২টা) চালু থাকলে ৩টা। যতগুলো অ্যাড বন্ধ, ততটা বেশি খবর যোগ হয়, এই সংখ্যার বেশি না। মোবাইলে সবসময় ৩টা।</p>
+                    @error('item_limit')<p class="text-[11px] text-red-600">{{ $message }}</p>@enderror
+                </form>
             </div>
         </div>
 
