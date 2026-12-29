@@ -168,7 +168,7 @@
                             <label class="block text-sm font-normal text-slate-900 mb-2 ml-0.5">Post Description <span class="text-rose-500">*</span></label>
                             @include('admin.posts.partials.content-images')
                             <div class="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white shadow-sm">
-                                <textarea id="editor" name="description">{{ old('description', $post->description) }}</textarea>
+                                <textarea id="editor" name="description">{{ post_description_for_editor(old('description', $post->description)) }}</textarea>
                             </div>
                             @error('description') <p class="mt-1 text-xs text-rose-500">{{ $message }}</p> @enderror
                         </div>

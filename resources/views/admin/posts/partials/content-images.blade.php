@@ -6,7 +6,21 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.16-5.16a2.25 2.25 0 013.18 0l5.16 5.16m-1.5-1.5l1.41-1.41a2.25 2.25 0 013.18 0l2.25 2.25M3.75 21h16.5A1.5 1.5 0 0021.75 19.5v-15A1.5 1.5 0 0020.25 3H3.75a1.5 1.5 0 00-1.5 1.5v15A1.5 1.5 0 003.75 21zM15.75 8.25h.008v.008h-.008V8.25z"/></svg>
             ছবি যোগ করুন
         </button>
+        <button type="button" id="pci-fb-toggle"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium shadow-sm transition-colors">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.87.24-1.46 1.5-1.46h1.6V4.46A21 21 0 0014.3 4.3c-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg>
+            Facebook পোস্ট যোগ করুন
+        </button>
         <span id="pci-status" class="text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></span>
+    </div>
+    <div id="pci-fb-row" class="hidden mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input type="text" id="pci-fb-url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="3000"
+            placeholder="Facebook পোস্টের লিংক এখানে বসান (https://www.facebook.com/…)"
+            class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+        <div class="flex gap-2">
+            <button type="button" id="pci-fb-insert" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium">বসান</button>
+            <button type="button" id="pci-fb-cancel" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm">বাতিল</button>
+        </div>
     </div>
     <p class="mt-1.5 ml-0.5 text-xs text-slate-500 dark:text-slate-400">
         একটি ছবি বাছলে একক ছবি বসবে, একসাথে একাধিক ছবি বাছলে স্লাইডার হবে। ছবি বসবে লেখার কার্সার যেখানে আছে সেখানে।
@@ -19,6 +33,7 @@
 <script>
     window.PostContentImagesConfig = {
         uploadUrl: @json(route('admin.posts.content-image')),
+        facebookUrl: @json(route('admin.posts.facebook-embed')),
         csrf: @json(csrf_token()),
         textareaId: 'editor',
     };

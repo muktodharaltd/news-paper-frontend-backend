@@ -941,6 +941,16 @@ body > ins.adsbygoogle:not(.adsbygoogle-noablate) {
     }
 }
 
+/* Facebook পোস্ট embed (ইত্তেফাক-স্টাইল কার্ড, লেখার প্রস্থে মাঝখানে) */
+.post-description iframe.post-fb-embed {
+    display: block;
+    width: 100%;
+    max-width: 500px;
+    margin: 1.5rem auto;
+    border: 0;
+    background: transparent;
+}
+
 /* ফ্লোট করা ছবির পাশে অ্যাড/স্লাইডার ঢুকে না পড়ুক */
 .post-description .detail-inline-ad,
 .post-description .post-slider-wrap,

@@ -365,6 +365,29 @@ class PostController extends Controller
     /**
      * বিবরণের ভেতরের ছবি আপলোড (এডিটরের "ছবি যোগ করুন" বাটন)। JSON ফেরত দেয়।
      */
+    public function facebookEmbed(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'url' => 'required|string|max:3000',
+        ], [
+            'url.required' => 'Facebook পোস্টের লিংক দিন।',
+            'url.max'      => 'লিংকটা অনেক বড়।',
+        ]);
+
+        $url = facebook_embed_normalize_url($data['url']);
+        if ($url === null) {
+            return response()->json([
+                'message' => 'এটা Facebook পোস্টের লিংক মনে হচ্ছে না। facebook.com এর পোস্ট বা ভিডিওর লিংক দিন।',
+            ], 422);
+        }
+
+        return response()->json([
+            'ok'     => true,
+            'url'    => $url,
+            'marker' => '[ফেসবুক:' . $url . ']',
+        ]);
+    }
+
     public function uploadContentImage(Request $request): JsonResponse
     {
         $request->validate([

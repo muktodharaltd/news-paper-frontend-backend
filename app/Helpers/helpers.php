@@ -2643,6 +2643,8 @@ if (! function_exists('expand_post_content_markers')) {
      */
     function expand_post_content_markers(string $html): string
     {
+        $html = expand_post_facebook_markers($html);
+
         if (! str_contains($html, '[ছবি:') && ! str_contains($html, '[স্লাইড:')) {
             return $html;
         }
@@ -2846,6 +2848,23 @@ if (! function_exists('sanitize_post_description_html')) {
                     case 'iframe':
                         $src = trim($node->getAttribute('src'));
                         $host = strtolower((string) parse_url($src, PHP_URL_HOST));
+
+                        // Facebook: শুধু plugins/post.php বা video.php; পুরো iframe আমরা নিজে নতুন করে বানাই
+                        if ($host === 'www.facebook.com' && str_starts_with(strtolower($src), 'https://')
+                            && preg_match('#^/plugins/(?:post|video)\.php$#', (string) parse_url($src, PHP_URL_PATH))) {
+                            parse_str((string) parse_url($src, PHP_URL_QUERY), $fbQuery);
+                            $fbUrl = isset($fbQuery['href']) && is_string($fbQuery['href'])
+                                ? facebook_embed_normalize_url($fbQuery['href'])
+                                : null;
+                            if ($fbUrl === null) {
+                                $parent->removeChild($node);
+
+                                continue 2;
+                            }
+                            $keep = facebook_embed_attrs($fbUrl);
+                            break;
+                        }
+
                         if (! str_starts_with(strtolower($src), 'https://') || ! in_array($host, $iframeHosts, true)) {
                             $parent->removeChild($node);
 
@@ -3614,5 +3633,176 @@ if (! function_exists('mini_section_visible_count')) {
         $off = count(array_filter($adsShowing, fn ($v) => ! $v));
 
         return min($max, 3 + (int) round(($max - 3) * $off / $total));
+    }
+}
+
+if (! function_exists('facebook_embed_normalize_url')) {
+    /**
+     * Facebook পোস্ট/ভিডিওর লিংক (অথবা Facebook এর embed কোড) থেকে নিরাপদ, পরিষ্কার লিংক বের করে।
+     * শুধু facebook.com এর লিংক মানে; না মিললে null।
+     */
+    function facebook_embed_normalize_url(string $input): ?string
+    {
+        $input = trim(html_entity_decode($input, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($input === '' || strlen($input) > 3000) {
+            return null;
+        }
+
+        // embed কোড: <iframe src=".../plugins/post.php?href=..."> অথবা data-href="..."
+        if (str_contains($input, '<')) {
+            if (preg_match('/data-href\s*=\s*["\']([^"\']+)["\']/i', $input, $m)) {
+                $input = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            } elseif (preg_match('/\bsrc\s*=\s*["\']([^"\']+)["\']/i', $input, $m)) {
+                $input = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            } else {
+                return null;
+            }
+        }
+
+        $input = trim($input);
+        if (! preg_match('#^https?://#i', $input)) {
+            $input = 'https://' . ltrim($input, '/');
+        }
+        if (strlen($input) > 1000 || preg_match('/[\s\x00-\x1f\x7f<>"\'\\\\`]/u', $input)) {
+            return null;
+        }
+
+        $parts = parse_url($input);
+        if (! is_array($parts) || ! isset($parts['host'])) {
+            return null;
+        }
+
+        $host = strtolower($parts['host']);
+        $path = $parts['path'] ?? '';
+
+        // plugin লিংক হলে ভেতরের href নেওয়া
+        if (in_array($host, ['www.facebook.com', 'facebook.com'], true) && preg_match('#^/plugins/(post|video)\.php$#', $path)) {
+            parse_str($parts['query'] ?? '', $q);
+            $inner = isset($q['href']) && is_string($q['href']) ? $q['href'] : '';
+
+            return $inner !== '' && ! str_contains(strtolower($inner), '/plugins/')
+                ? facebook_embed_normalize_url($inner)
+                : null;
+        }
+
+        $allowedHosts = ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com', 'mbasic.facebook.com'];
+        if (! in_array($host, $allowedHosts, true)
+            || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
+            return null;
+        }
+
+        $path = '/' . ltrim(preg_replace('#/{2,}#', '/', $path) ?? '', '/');
+        if (strlen($path) < 3 || preg_match('#^/(plugins|dialog|login|l\.php|sharer|share\.php|tr)(/|\.|$)#i', $path)) {
+            return null;
+        }
+
+        // শুধু পোস্ট চেনার জন্য দরকারি query রাখি (ট্র্যাকিং বাদ)
+        parse_str($parts['query'] ?? '', $query);
+        $keepKeys = ['story_fbid', 'id', 'fbid', 'v', 'set', 'multi_permalinks'];
+        $kept = [];
+        foreach ($keepKeys as $key) {
+            if (isset($query[$key]) && is_string($query[$key]) && preg_match('/^[A-Za-z0-9._:\-]{1,80}$/', $query[$key])) {
+                $kept[$key] = $query[$key];
+            }
+        }
+
+        return 'https://www.facebook.com' . $path . ($kept ? '?' . http_build_query($kept, '', '&', PHP_QUERY_RFC3986) : '');
+    }
+}
+
+if (! function_exists('facebook_embed_attrs')) {
+    /**
+     * নিরাপদ iframe এর attribute (সবসময় আমরাই বানাই; admin এর দেওয়া কিছু বিশ্বাস করি না)।
+     * sandbox এ top-navigation নেই — Facebook এর ফ্রেম আমাদের পেজ সরিয়ে নিতে পারবে না।
+     *
+     * @return array<string, string>
+     */
+    function facebook_embed_attrs(string $canonicalUrl): array
+    {
+        $isVideo = (bool) preg_match('#/(videos?|reel|watch)(/|$|\?)#i', $canonicalUrl)
+            || str_contains($canonicalUrl, '/watch');
+
+        $src = 'https://www.facebook.com/plugins/' . ($isVideo ? 'video' : 'post') . '.php?'
+            . http_build_query([
+                'href'      => $canonicalUrl,
+                'show_text' => $isVideo ? 'false' : 'true',
+                'width'     => '500',
+            ], '', '&', PHP_QUERY_RFC3986);
+
+        return [
+            'class'          => 'post-fb-embed',
+            'src'            => $src,
+            'width'          => '500',
+            'height'         => $isVideo ? '281' : '640',
+            'title'          => 'Facebook',
+            'loading'        => 'lazy',
+            'frameborder'    => '0',
+            'scrolling'      => 'no',
+            'allowfullscreen' => 'true',
+            'allow'          => 'encrypted-media',
+            'referrerpolicy' => 'strict-origin-when-cross-origin',
+            'sandbox'        => 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
+        ];
+    }
+}
+
+if (! function_exists('facebook_embed_iframe_html')) {
+    function facebook_embed_iframe_html(string $canonicalUrl): string
+    {
+        $html = '<iframe';
+        foreach (facebook_embed_attrs($canonicalUrl) as $name => $value) {
+            $html .= ' ' . $name . '="' . e($value) . '"';
+        }
+
+        return $html . '></iframe>';
+    }
+}
+
+if (! function_exists('expand_post_facebook_markers')) {
+    /**
+     * [ফেসবুক:লিংক] marker → Facebook এর iframe। অবৈধ লিংক হলে marker মুছে যায়।
+     */
+    function expand_post_facebook_markers(string $html): string
+    {
+        if (! str_contains($html, '[ফেসবুক:')) {
+            return $html;
+        }
+
+        $make = static function (array $m): string {
+            $raw = html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $url = facebook_embed_normalize_url($raw);
+
+            return $url ? facebook_embed_iframe_html($url) : '';
+        };
+
+        $inner = '\[ফেসবুক:\s*([^\]]{1,3000}?)\s*\]';
+        // marker নিজে <p> এ একা থাকলে <p> সহ বদলাই
+        $html = preg_replace_callback('#<p\b[^>]*>\s*(?:<br\s*/?>\s*)*' . $inner . '\s*(?:<br\s*/?>\s*)*</p>#u', $make, $html) ?? $html;
+
+        return preg_replace_callback('#' . $inner . '#u', $make, $html) ?? $html;
+    }
+}
+
+if (! function_exists('post_description_for_editor')) {
+    /**
+     * সংরক্ষিত বিবরণ এডিটরে দেখানোর আগে: Facebook iframe → ছোট [ফেসবুক:লিংক] marker।
+     */
+    function post_description_for_editor(?string $html): string
+    {
+        $html = (string) $html;
+        if ($html === '' || ! str_contains($html, 'facebook.com/plugins/')) {
+            return $html;
+        }
+
+        return preg_replace_callback(
+            '#<iframe\b[^>]*\bsrc="(https://www\.facebook\.com/plugins/(?:post|video)\.php\?[^"]*)"[^>]*>\s*</iframe>#i',
+            static function (array $m): string {
+                $url = facebook_embed_normalize_url($m[1]);
+
+                return $url ? '<p>[ফেসবুক:' . e($url) . ']</p>' : '';
+            },
+            $html
+        ) ?? $html;
     }
 }

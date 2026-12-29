@@ -157,6 +157,9 @@ Route::prefix('admin')
             Route::middleware('feature:posts.manage')->group(function (): void {
                 Route::get('/posts/pick-image', [PostController::class, 'pickImage'])->name('posts.pick-image');
                 Route::post('/posts/pick-image', [PostController::class, 'applyPickedImage'])->name('posts.pick-image.apply');
+                Route::post('/posts/facebook-embed', [PostController::class, 'facebookEmbed'])
+                    ->middleware('throttle:60,1')
+                    ->name('posts.facebook-embed');
                 Route::post('/posts/content-image', [PostController::class, 'uploadContentImage'])
                     ->middleware('throttle:120,1')
                     ->name('posts.content-image');

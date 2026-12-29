@@ -830,9 +830,95 @@
         }
     }
 
+    /* ---------------- Facebook পোস্ট ---------------- */
+
+    let fbBusy = false;
+
+    function toggleFbRow(show) {
+        if (!els.fbRow) {
+            return;
+        }
+        els.fbRow.classList.toggle('hidden', !show);
+        if (show) {
+            els.fbUrl.value = '';
+            els.fbUrl.focus();
+        }
+    }
+
+    /** লিংক server এ যাচাই হয়ে marker হয়ে ফেরে; সেটা কার্সারের জায়গায় বসে। সেভের সময় server আসল iframe বানায়। */
+    async function insertFacebook() {
+        if (fbBusy) {
+            return;
+        }
+        const raw = (els.fbUrl.value || '').trim();
+        if (!raw) {
+            setStatus('Facebook পোস্টের লিংক দিন।', 'error');
+
+            return;
+        }
+
+        fbBusy = true;
+        els.fbInsert.disabled = true;
+        setStatus('লিংক যাচাই হচ্ছে…');
+        try {
+            const body = new FormData();
+            body.append('url', raw);
+            const res = await fetch(cfg.facebookUrl, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': cfg.csrf, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body,
+                credentials: 'same-origin',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.marker) {
+                setStatus(data.message || 'লিংক ঠিক নয়, আবার চেষ্টা করুন।', 'error');
+
+                return;
+            }
+
+            if (isMobile() && textarea) {
+                insertMarkerAtCaret(data.marker);
+            } else if (editor && editor.insertHtml) {
+                editor.focus();
+                snapshot();
+                const esc = data.marker.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                editor.insertHtml('<p>' + esc + '</p>');
+                snapshot();
+            } else {
+                return;
+            }
+            setStatus('Facebook পোস্ট বসেছে। সেভের পর পোস্ট পেজে দেখা যাবে।', 'ok');
+            toggleFbRow(false);
+        } catch (e) {
+            setStatus('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন।', 'error');
+        } finally {
+            fbBusy = false;
+            els.fbInsert.disabled = false;
+        }
+    }
+
     /* ---------------- প্রবেশ ---------------- */
 
     function init() {
+        els.fbToggle = $('pci-fb-toggle');
+        els.fbRow = $('pci-fb-row');
+        els.fbUrl = $('pci-fb-url');
+        els.fbInsert = $('pci-fb-insert');
+        els.fbCancel = $('pci-fb-cancel');
+        if (els.fbToggle && els.fbRow && els.fbUrl && els.fbInsert && els.fbCancel) {
+            els.fbToggle.addEventListener('click', () => toggleFbRow(els.fbRow.classList.contains('hidden')));
+            els.fbCancel.addEventListener('click', () => toggleFbRow(false));
+            els.fbInsert.addEventListener('click', insertFacebook);
+            els.fbUrl.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    insertFacebook();
+                } else if (e.key === 'Escape') {
+                    toggleFbRow(false);
+                }
+            });
+        }
+
         els.add = $('pci-add');
         els.file = $('pci-file');
         els.status = $('pci-status');
