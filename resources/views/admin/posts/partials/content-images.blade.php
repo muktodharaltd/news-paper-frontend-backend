@@ -17,12 +17,21 @@
         <input type="text" id="pci-fb-url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="3000"
             placeholder="Facebook পোস্টের লিংক এখানে বসান (https://www.facebook.com/…)"
             class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+        <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">
+            কার্ডের উচ্চতা
+            <select id="pci-fb-size" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-2 text-sm">
+                <option value="ছোট">ছোট (৩৫০)</option>
+                <option value="মাঝারি">মাঝারি (৫০০)</option>
+                <option value="বড়" selected>বড় (৬৪০)</option>
+            </select>
+        </label>
         <div class="flex gap-2">
             <button type="button" id="pci-fb-insert" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium">বসান</button>
             <button type="button" id="pci-fb-cancel" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm">বাতিল</button>
         </div>
     </div>
     <p class="mt-1.5 ml-0.5 text-xs text-slate-500 dark:text-slate-400">
+        <span class="block mb-1">Facebook কার্ডের নিচে বেশি ফাঁকা দেখালে "ছোট" বা "মাঝারি" বেছে নিন (ছবি ছাড়া ছোট লেখার পোস্টে সাধারণত "ছোট")। সেভ করে পোস্ট পেজে দেখে নিন। ভিডিওতে এটা লাগে না।</span>
         একটি ছবি বাছলে একক ছবি বসবে, একসাথে একাধিক ছবি বাছলে স্লাইডার হবে। ছবি বসবে লেখার কার্সার যেখানে আছে সেখানে।
         <span class="hidden md:inline">ছবিতে ক্লিক করলে সাজানোর অপশন আসবে; ছবি টেনে এনে ছেড়ে দিলেও হয়।</span>
     </p>

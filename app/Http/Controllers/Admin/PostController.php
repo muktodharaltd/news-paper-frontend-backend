@@ -368,7 +368,8 @@ class PostController extends Controller
     public function facebookEmbed(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'url' => 'required|string|max:3000',
+            'url'  => 'required|string|max:3000',
+            'size' => 'nullable|in:ছোট,মাঝারি,বড়',
         ], [
             'url.required' => 'Facebook পোস্টের লিংক দিন।',
             'url.max'      => 'লিংকটা অনেক বড়।',
@@ -381,10 +382,14 @@ class PostController extends Controller
             ], 422);
         }
 
+        // মাপ শুধু পোস্ট কার্ডে; ভিডিওতে নয়। "বড়" ডিফল্ট, তাই লিখি না।
+        $size = (string) ($data['size'] ?? '');
+        $suffix = ($size !== '' && $size !== 'বড়' && ! facebook_embed_is_video($url)) ? '|' . $size : '';
+
         return response()->json([
             'ok'     => true,
             'url'    => $url,
-            'marker' => '[ফেসবুক:' . $url . ']',
+            'marker' => '[ফেসবুক:' . $url . $suffix . ']',
         ]);
     }
 

@@ -2861,7 +2861,7 @@ if (! function_exists('sanitize_post_description_html')) {
 
                                 continue 2;
                             }
-                            $keep = facebook_embed_attrs($fbUrl);
+                            $keep = facebook_embed_attrs($fbUrl, (int) $node->getAttribute('height'));
                             break;
                         }
 
@@ -3711,6 +3711,19 @@ if (! function_exists('facebook_embed_normalize_url')) {
     }
 }
 
+if (! defined('FACEBOOK_EMBED_SIZES')) {
+    /** মার্কারে লেখা মাপ => iframe উচ্চতা (px)। ডিফল্ট: বড় */
+    define('FACEBOOK_EMBED_SIZES', ['ছোট' => 350, 'মাঝারি' => 500, 'বড়' => 640]);
+}
+
+if (! function_exists('facebook_embed_is_video')) {
+    function facebook_embed_is_video(string $canonicalUrl): bool
+    {
+        return (bool) preg_match('#/(videos?|reel|watch)(/|$|\?)#i', $canonicalUrl)
+            || str_contains($canonicalUrl, '/watch');
+    }
+}
+
 if (! function_exists('facebook_embed_attrs')) {
     /**
      * নিরাপদ iframe এর attribute (সবসময় আমরাই বানাই; admin এর দেওয়া কিছু বিশ্বাস করি না)।
@@ -3718,10 +3731,11 @@ if (! function_exists('facebook_embed_attrs')) {
      *
      * @return array<string, string>
      */
-    function facebook_embed_attrs(string $canonicalUrl): array
+    function facebook_embed_attrs(string $canonicalUrl, ?int $height = null): array
     {
-        $isVideo = (bool) preg_match('#/(videos?|reel|watch)(/|$|\?)#i', $canonicalUrl)
-            || str_contains($canonicalUrl, '/watch');
+        $isVideo = facebook_embed_is_video($canonicalUrl);
+        // পোস্ট কার্ডের উচ্চতা শুধু নির্ধারিত তিন মান (ছোট/মাঝারি/বড়) হতে পারে; অন্য কিছু দিলে ডিফল্ট
+        $postHeight = in_array($height, array_values(FACEBOOK_EMBED_SIZES), true) ? $height : FACEBOOK_EMBED_SIZES['বড়'];
 
         $src = 'https://www.facebook.com/plugins/' . ($isVideo ? 'video' : 'post') . '.php?'
             . http_build_query([
@@ -3734,7 +3748,7 @@ if (! function_exists('facebook_embed_attrs')) {
             'class'          => 'post-fb-embed',
             'src'            => $src,
             'width'          => '500',
-            'height'         => $isVideo ? '281' : '640',
+            'height'         => $isVideo ? '281' : (string) $postHeight,
             'title'          => 'Facebook',
             'loading'        => 'lazy',
             'frameborder'    => '0',
@@ -3748,10 +3762,10 @@ if (! function_exists('facebook_embed_attrs')) {
 }
 
 if (! function_exists('facebook_embed_iframe_html')) {
-    function facebook_embed_iframe_html(string $canonicalUrl): string
+    function facebook_embed_iframe_html(string $canonicalUrl, ?int $height = null): string
     {
         $html = '<iframe';
-        foreach (facebook_embed_attrs($canonicalUrl) as $name => $value) {
+        foreach (facebook_embed_attrs($canonicalUrl, $height) as $name => $value) {
             $html .= ' ' . $name . '="' . e($value) . '"';
         }
 
@@ -3771,9 +3785,16 @@ if (! function_exists('expand_post_facebook_markers')) {
 
         $make = static function (array $m): string {
             $raw = html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            // শেষে "|ছোট" / "|মাঝারি" / "|বড়" থাকলে মাপ; চেনা না গেলে ডিফল্ট
+            $height = null;
+            $bar = strrpos($raw, '|');
+            if ($bar !== false) {
+                $height = FACEBOOK_EMBED_SIZES[trim(substr($raw, $bar + 1))] ?? null;
+                $raw = substr($raw, 0, $bar);
+            }
             $url = facebook_embed_normalize_url($raw);
 
-            return $url ? facebook_embed_iframe_html($url) : '';
+            return $url ? facebook_embed_iframe_html($url, $height) : '';
         };
 
         $inner = '\[ফেসবুক:\s*([^\]]{1,3000}?)\s*\]';
@@ -3799,8 +3820,17 @@ if (! function_exists('post_description_for_editor')) {
             '#<iframe\b[^>]*\bsrc="(https://www\.facebook\.com/plugins/(?:post|video)\.php\?[^"]*)"[^>]*>\s*</iframe>#i',
             static function (array $m): string {
                 $url = facebook_embed_normalize_url($m[1]);
+                if (! $url) {
+                    return '';
+                }
+                $label = '';
+                if (! facebook_embed_is_video($url) && preg_match('/\bheight="(\d{1,4})"/i', $m[0], $h)) {
+                    $name = array_search((int) $h[1], FACEBOOK_EMBED_SIZES, true);
+                    // ডিফল্ট (বড়) লিখি না, marker ছোট থাকে
+                    $label = ($name !== false && $name !== 'বড়') ? '|' . $name : '';
+                }
 
-                return $url ? '<p>[ফেসবুক:' . e($url) . ']</p>' : '';
+                return '<p>[ফেসবুক:' . e($url . $label) . ']</p>';
             },
             $html
         ) ?? $html;

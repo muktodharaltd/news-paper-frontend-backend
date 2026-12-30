@@ -863,6 +863,9 @@
         try {
             const body = new FormData();
             body.append('url', raw);
+            if (els.fbSize) {
+                body.append('size', els.fbSize.value);
+            }
             const res = await fetch(cfg.facebookUrl, {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': cfg.csrf, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -903,6 +906,7 @@
         els.fbToggle = $('pci-fb-toggle');
         els.fbRow = $('pci-fb-row');
         els.fbUrl = $('pci-fb-url');
+        els.fbSize = $('pci-fb-size');
         els.fbInsert = $('pci-fb-insert');
         els.fbCancel = $('pci-fb-cancel');
         if (els.fbToggle && els.fbRow && els.fbUrl && els.fbInsert && els.fbCancel) {
