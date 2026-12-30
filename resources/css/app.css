@@ -951,6 +951,23 @@ body > ins.adsbygoogle:not(.adsbygoogle-noablate) {
     background: transparent;
 }
 
+/* SDK দিয়ে বানানো কার্ড (post-facebook-embed.js) — উচ্চতা Facebook নিজে ঠিক করে */
+.post-description .post-fb-sdk {
+    display: flow-root;
+    max-width: 500px;
+    margin: 1.5rem auto;
+    text-align: center;
+}
+.post-description .post-fb-sdk .fb_iframe_widget,
+.post-description .post-fb-sdk .fb_iframe_widget > span {
+    max-width: 100%;
+}
+.post-description .post-fb-sdk__link {
+    font-size: 0.9rem;
+    color: #1d4ed8;
+    text-decoration: underline;
+}
+
 /* ফ্লোট করা ছবির পাশে অ্যাড/স্লাইডার ঢুকে না পড়ুক */
 .post-description .detail-inline-ad,
 .post-description .post-slider-wrap,
