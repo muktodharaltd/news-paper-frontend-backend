@@ -3714,7 +3714,7 @@ if (! function_exists('facebook_embed_normalize_url')) {
 if (! defined('FACEBOOK_EMBED_DEFAULT_HEIGHT')) {
     /** পোস্ট কার্ডের ডিফল্ট উচ্চতা (px) এবং অনুমোদিত সীমা */
     define('FACEBOOK_EMBED_DEFAULT_HEIGHT', 350);
-    define('FACEBOOK_EMBED_MIN_HEIGHT', 200);
+    define('FACEBOOK_EMBED_MIN_HEIGHT', 250);
     define('FACEBOOK_EMBED_MAX_HEIGHT', 500);
 }
 
@@ -3759,7 +3759,7 @@ if (! function_exists('facebook_embed_attrs')) {
     function facebook_embed_attrs(string $canonicalUrl, ?int $height = null): array
     {
         $isVideo = facebook_embed_is_video($canonicalUrl);
-        // পোস্ট কার্ডের উচ্চতা শুধু অনুমোদিত সীমার (২০০–৫০০) পূর্ণসংখ্যা হতে পারে; অন্য কিছু দিলে ডিফল্ট
+        // পোস্ট কার্ডের উচ্চতা শুধু অনুমোদিত সীমার (২৫০–৫০০) পূর্ণসংখ্যা হতে পারে; অন্য কিছু দিলে ডিফল্ট
         $postHeight = ($height !== null && $height >= FACEBOOK_EMBED_MIN_HEIGHT && $height <= FACEBOOK_EMBED_MAX_HEIGHT)
             ? $height
             : FACEBOOK_EMBED_DEFAULT_HEIGHT;

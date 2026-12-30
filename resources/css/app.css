@@ -946,7 +946,7 @@ body > ins.adsbygoogle:not(.adsbygoogle-noablate) {
     display: block;
     width: 100%;
     max-width: 500px;
-    margin: 1.5rem auto;
+    margin: 0.25rem auto;
     border: 0;
     background: transparent;
 }
