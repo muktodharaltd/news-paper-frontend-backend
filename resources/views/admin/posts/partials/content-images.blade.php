@@ -20,18 +20,13 @@
         <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">
             কার্ডের উচ্চতা
             <select id="pci-fb-size" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-2 text-sm">
-                <option value="250">খুব ছোট (২৫০)</option>
+                <option value="200">২০০</option>
+                <option value="250">২৫০</option>
                 <option value="300">৩০০</option>
-                <option value="350" selected>ছোট (৩৫০) — ডিফল্ট</option>
+                <option value="350" selected>৩৫০ (ডিফল্ট)</option>
                 <option value="400">৪০০</option>
                 <option value="450">৪৫০</option>
-                <option value="500">মাঝারি (৫০০)</option>
-                <option value="550">৫৫০</option>
-                <option value="600">৬০০</option>
-                <option value="640">বড় (৬৪০)</option>
-                <option value="700">৭০০</option>
-                <option value="800">অনেক বড় (৮০০)</option>
-                <option value="1000">খুব বড় (১০০০)</option>
+                <option value="500">৫০০</option>
             </select>
         </label>
         <div class="flex gap-2">
