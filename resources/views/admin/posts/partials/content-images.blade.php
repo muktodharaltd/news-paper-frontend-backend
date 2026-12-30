@@ -20,9 +20,18 @@
         <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">
             কার্ডের উচ্চতা
             <select id="pci-fb-size" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-2 text-sm">
-                <option value="ছোট">ছোট (৩৫০)</option>
-                <option value="মাঝারি">মাঝারি (৫০০)</option>
-                <option value="বড়" selected>বড় (৬৪০)</option>
+                <option value="250">খুব ছোট (২৫০)</option>
+                <option value="300">৩০০</option>
+                <option value="350" selected>ছোট (৩৫০) — ডিফল্ট</option>
+                <option value="400">৪০০</option>
+                <option value="450">৪৫০</option>
+                <option value="500">মাঝারি (৫০০)</option>
+                <option value="550">৫৫০</option>
+                <option value="600">৬০০</option>
+                <option value="640">বড় (৬৪০)</option>
+                <option value="700">৭০০</option>
+                <option value="800">অনেক বড় (৮০০)</option>
+                <option value="1000">খুব বড় (১০০০)</option>
             </select>
         </label>
         <div class="flex gap-2">
@@ -31,7 +40,7 @@
         </div>
     </div>
     <p class="mt-1.5 ml-0.5 text-xs text-slate-500 dark:text-slate-400">
-        <span class="block mb-1">Facebook কার্ডের নিচে বেশি ফাঁকা দেখালে "ছোট" বা "মাঝারি" বেছে নিন (ছবি ছাড়া ছোট লেখার পোস্টে সাধারণত "ছোট")। সেভ করে পোস্ট পেজে দেখে নিন। ভিডিওতে এটা লাগে না।</span>
+        <span class="block mb-1">কার্ড ডিফল্ট ছোট (৩৫০) বসে। ছবিওয়ালা বা লম্বা পোস্টে নিচের অংশ কেটে গেলে বড় মাপ বেছে নিন; নিচে বেশি ফাঁকা দেখালে ছোট মাপ। সেভ করে পোস্ট পেজে দেখে নিন। ভিডিওতে এটা লাগে না।</span>
         একটি ছবি বাছলে একক ছবি বসবে, একসাথে একাধিক ছবি বাছলে স্লাইডার হবে। ছবি বসবে লেখার কার্সার যেখানে আছে সেখানে।
         <span class="hidden md:inline">ছবিতে ক্লিক করলে সাজানোর অপশন আসবে; ছবি টেনে এনে ছেড়ে দিলেও হয়।</span>
     </p>

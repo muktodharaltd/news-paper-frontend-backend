@@ -3711,9 +3711,34 @@ if (! function_exists('facebook_embed_normalize_url')) {
     }
 }
 
-if (! defined('FACEBOOK_EMBED_SIZES')) {
-    /** মার্কারে লেখা মাপ => iframe উচ্চতা (px)। ডিফল্ট: বড় */
-    define('FACEBOOK_EMBED_SIZES', ['ছোট' => 350, 'মাঝারি' => 500, 'বড়' => 640]);
+if (! defined('FACEBOOK_EMBED_DEFAULT_HEIGHT')) {
+    /** পোস্ট কার্ডের ডিফল্ট উচ্চতা (px) এবং অনুমোদিত সীমা */
+    define('FACEBOOK_EMBED_DEFAULT_HEIGHT', 350);
+    define('FACEBOOK_EMBED_MIN_HEIGHT', 150);
+    define('FACEBOOK_EMBED_MAX_HEIGHT', 1200);
+}
+
+if (! function_exists('facebook_embed_parse_height')) {
+    /**
+     * marker এর "|…" অংশ → উচ্চতা (px)। "৩৫০", "350", "350px" এবং আগের নাম (ছোট/মাঝারি/বড়) চলে।
+     * সীমার বাইরে বা বুঝতে না পারলে null (তখন ডিফল্ট)।
+     */
+    function facebook_embed_parse_height(?string $label): ?int
+    {
+        $label = trim((string) $label);
+        $names = ['ছোট' => 350, 'মাঝারি' => 500, 'বড়' => 640];
+        if (isset($names[$label])) {
+            return $names[$label];
+        }
+        $label = strtr($label, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
+        $label = preg_replace('/\s*px$/i', '', $label) ?? $label;
+        if (! preg_match('/^\d{3,4}$/', $label)) {
+            return null;
+        }
+        $n = (int) $label;
+
+        return ($n >= FACEBOOK_EMBED_MIN_HEIGHT && $n <= FACEBOOK_EMBED_MAX_HEIGHT) ? $n : null;
+    }
 }
 
 if (! function_exists('facebook_embed_is_video')) {
@@ -3734,8 +3759,10 @@ if (! function_exists('facebook_embed_attrs')) {
     function facebook_embed_attrs(string $canonicalUrl, ?int $height = null): array
     {
         $isVideo = facebook_embed_is_video($canonicalUrl);
-        // পোস্ট কার্ডের উচ্চতা শুধু নির্ধারিত তিন মান (ছোট/মাঝারি/বড়) হতে পারে; অন্য কিছু দিলে ডিফল্ট
-        $postHeight = in_array($height, array_values(FACEBOOK_EMBED_SIZES), true) ? $height : FACEBOOK_EMBED_SIZES['বড়'];
+        // পোস্ট কার্ডের উচ্চতা শুধু অনুমোদিত সীমার (১৫০–১২০০) পূর্ণসংখ্যা হতে পারে; অন্য কিছু দিলে ডিফল্ট
+        $postHeight = ($height !== null && $height >= FACEBOOK_EMBED_MIN_HEIGHT && $height <= FACEBOOK_EMBED_MAX_HEIGHT)
+            ? $height
+            : FACEBOOK_EMBED_DEFAULT_HEIGHT;
 
         $src = 'https://www.facebook.com/plugins/' . ($isVideo ? 'video' : 'post') . '.php?'
             . http_build_query([
@@ -3785,11 +3812,11 @@ if (! function_exists('expand_post_facebook_markers')) {
 
         $make = static function (array $m): string {
             $raw = html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            // শেষে "|ছোট" / "|মাঝারি" / "|বড়" থাকলে মাপ; চেনা না গেলে ডিফল্ট
+            // শেষে "|৩৫০" (px) থাকলে মাপ; চেনা না গেলে ডিফল্ট
             $height = null;
             $bar = strrpos($raw, '|');
             if ($bar !== false) {
-                $height = FACEBOOK_EMBED_SIZES[trim(substr($raw, $bar + 1))] ?? null;
+                $height = facebook_embed_parse_height(substr($raw, $bar + 1));
                 $raw = substr($raw, 0, $bar);
             }
             $url = facebook_embed_normalize_url($raw);
@@ -3825,9 +3852,9 @@ if (! function_exists('post_description_for_editor')) {
                 }
                 $label = '';
                 if (! facebook_embed_is_video($url) && preg_match('/\bheight="(\d{1,4})"/i', $m[0], $h)) {
-                    $name = array_search((int) $h[1], FACEBOOK_EMBED_SIZES, true);
-                    // ডিফল্ট (বড়) লিখি না, marker ছোট থাকে
-                    $label = ($name !== false && $name !== 'বড়') ? '|' . $name : '';
+                    $n = (int) $h[1];
+                    // ডিফল্ট মাপ লিখি না, marker ছোট থাকে
+                    $label = ($n >= FACEBOOK_EMBED_MIN_HEIGHT && $n <= FACEBOOK_EMBED_MAX_HEIGHT && $n !== FACEBOOK_EMBED_DEFAULT_HEIGHT) ? '|' . $n : '';
                 }
 
                 return '<p>[ফেসবুক:' . e($url . $label) . ']</p>';

@@ -369,7 +369,7 @@ class PostController extends Controller
     {
         $data = $request->validate([
             'url'  => 'required|string|max:3000',
-            'size' => 'nullable|in:ছোট,মাঝারি,বড়',
+            'size' => 'nullable|integer|min:' . FACEBOOK_EMBED_MIN_HEIGHT . '|max:' . FACEBOOK_EMBED_MAX_HEIGHT,
         ], [
             'url.required' => 'Facebook পোস্টের লিংক দিন।',
             'url.max'      => 'লিংকটা অনেক বড়।',
@@ -382,9 +382,9 @@ class PostController extends Controller
             ], 422);
         }
 
-        // মাপ শুধু পোস্ট কার্ডে; ভিডিওতে নয়। "বড়" ডিফল্ট, তাই লিখি না।
-        $size = (string) ($data['size'] ?? '');
-        $suffix = ($size !== '' && $size !== 'বড়' && ! facebook_embed_is_video($url)) ? '|' . $size : '';
+        // মাপ শুধু পোস্ট কার্ডে; ভিডিওতে নয়। ডিফল্ট মাপ হলে লিখি না।
+        $size = isset($data['size']) ? (int) $data['size'] : FACEBOOK_EMBED_DEFAULT_HEIGHT;
+        $suffix = ($size !== FACEBOOK_EMBED_DEFAULT_HEIGHT && ! facebook_embed_is_video($url)) ? '|' . $size : '';
 
         return response()->json([
             'ok'     => true,

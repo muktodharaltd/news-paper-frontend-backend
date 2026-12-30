@@ -833,6 +833,30 @@
     /* ---------------- Facebook পোস্ট ---------------- */
 
     let fbBusy = false;
+    let fbRanges = null; // editor এর শেষ কার্সার/সিলেকশন (ইনপুটে ফোকাস গেলে হারায়, তাই মনে রাখি)
+
+    function rememberCaret() {
+        try {
+            const sel = editor && editor.getSelection ? editor.getSelection() : null;
+            const ranges = sel ? sel.getRanges() : null;
+            if (ranges && ranges.length) {
+                fbRanges = ranges;
+            }
+        } catch (e) { /* ignore */ }
+    }
+
+    function restoreCaret() {
+        if (!fbRanges || !editor || !editor.getSelection) {
+            return;
+        }
+        try {
+            editor.focus();
+            const sel = editor.getSelection();
+            if (sel) {
+                sel.selectRanges(fbRanges);
+            }
+        } catch (e) { /* ignore: কার্সার না মিললে আগের আচরণ */ }
+    }
 
     function toggleFbRow(show) {
         if (!els.fbRow) {
@@ -882,6 +906,7 @@
             if (isMobile() && textarea) {
                 insertMarkerAtCaret(data.marker);
             } else if (editor && editor.insertHtml) {
+                restoreCaret();
                 editor.focus();
                 snapshot();
                 const esc = data.marker.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -973,6 +998,10 @@
         }
 
         attachDesktop();
+        if (editor && editor.on) {
+            // কার্সার যেখানেই যাক মনে রাখি — Facebook কার্ড ঠিক ওই জায়গায় বসবে
+            editor.on('selectionChange', rememberCaret);
+        }
     }
 
     window.PostContentImages = { attach, htmlToMarkers };
